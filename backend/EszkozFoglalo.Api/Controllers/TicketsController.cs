@@ -1,6 +1,7 @@
 using EszkozFoglalo.Api.Data;
 using EszkozFoglalo.Api.Dtos;
 using EszkozFoglalo.Api.Models;
+using EszkozFoglalo.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,8 +14,13 @@ namespace EszkozFoglalo.Api.Controllers;
 public class TicketsController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly PhotoStorage _photos;
 
-    public TicketsController(AppDbContext db) => _db = db;
+    public TicketsController(AppDbContext db, PhotoStorage photos)
+    {
+        _db = db;
+        _photos = photos;
+    }
 
     // Admin minden jegyet lát, más csak a sajátját
     [HttpGet]
@@ -49,7 +55,7 @@ public class TicketsController : ControllerBase
 
         return new TicketDetailDto(t.Id, t.DeviceId, t.Device!.Name, t.Title, t.Description,
             t.ReporterId, t.Reporter!.FullName, t.AssigneeId, t.Assignee?.FullName,
-            t.Priority.ToString(), t.Status.ToString(), t.CreatedAt, t.ResolvedAt,
+            t.Priority.ToString(), t.Status.ToString(), t.CreatedAt, t.ResolvedAt, t.PhotoPath != null,
             t.Comments.OrderBy(c => c.CreatedAt)
                 .Select(c => new CommentDto(c.Id, c.User!.FullName, c.Content, c.CreatedAt)).ToList());
     }
@@ -129,6 +135,50 @@ public class TicketsController : ControllerBase
         _db.TicketComments.Add(comment);
         await _db.SaveChangesAsync();
         return Created($"/api/tickets/{id}", new { comment.Id });
+    }
+
+    // Fotó feltöltése (a bejelentő vagy admin). Új fotó felülírja a régit.
+    [HttpPost("{id:int}/photo")]
+    [RequestSizeLimit(PhotoStorage.MaxBytes + 64 * 1024)]
+    public async Task<IActionResult> UploadPhoto(int id, IFormFile file)
+    {
+        var ticket = await _db.Tickets.FindAsync(id);
+        if (ticket is null) return NotFound();
+        if (!this.IsAdmin() && ticket.ReporterId != this.CurrentUserId()) return Forbid();
+
+        var (fileName, error) = await _photos.SaveAsync(file);
+        if (error is not null) return BadRequest(new { message = error });
+
+        _photos.Delete(ticket.PhotoPath);
+        ticket.PhotoPath = fileName;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // A fotót csak az láthatja, aki a jegyet is (ezért nem statikus fájlként szolgáljuk ki)
+    [HttpGet("{id:int}/photo")]
+    public async Task<IActionResult> GetPhoto(int id)
+    {
+        var ticket = await _db.Tickets.FindAsync(id);
+        if (ticket is null || ticket.PhotoPath is null) return NotFound();
+        if (!this.IsAdmin() && ticket.ReporterId != this.CurrentUserId()) return Forbid();
+
+        var path = _photos.GetPath(ticket.PhotoPath);
+        if (path is null) return NotFound();
+        return PhysicalFile(path, PhotoStorage.MimeFromFileName(path));
+    }
+
+    [HttpDelete("{id:int}/photo")]
+    public async Task<IActionResult> DeletePhoto(int id)
+    {
+        var ticket = await _db.Tickets.FindAsync(id);
+        if (ticket is null) return NotFound();
+        if (!this.IsAdmin() && ticket.ReporterId != this.CurrentUserId()) return Forbid();
+
+        _photos.Delete(ticket.PhotoPath);
+        ticket.PhotoPath = null;
+        await _db.SaveChangesAsync();
+        return NoContent();
     }
 
     public static bool IsValidTransition(TicketStatus from, TicketStatus to) => (from, to) switch

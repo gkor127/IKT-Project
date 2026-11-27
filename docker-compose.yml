@@ -24,6 +24,8 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       SEED_SAMPLE_DATA: ${SEED_SAMPLE_DATA:-false}
+    volumes:
+      - uploads:/app/uploads     # hibajegy-fotók
     depends_on:
       db:
         condition: service_healthy
@@ -57,4 +59,5 @@ services:
 
 volumes:
   db_data:
+  uploads:
   kuma_data:

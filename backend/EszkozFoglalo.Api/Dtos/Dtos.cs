@@ -54,7 +54,7 @@ public record CommentDto(int Id, string UserName, string Content, DateTime Creat
 
 public record TicketDetailDto(int Id, int DeviceId, string DeviceName, string Title, string Description,
     int ReporterId, string ReporterName, int? AssigneeId, string? AssigneeName, string Priority, string Status,
-    DateTime CreatedAt, DateTime? ResolvedAt, List<CommentDto> Comments);
+    DateTime CreatedAt, DateTime? ResolvedAt, bool HasPhoto, List<CommentDto> Comments);
 
 // --- Felhasználók (admin) ---
 public record UserCreateRequest(

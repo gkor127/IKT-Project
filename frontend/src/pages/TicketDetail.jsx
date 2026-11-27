@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, isAdmin } from '../api.js'
+import { api, isAdmin, uploadPhoto } from '../api.js'
 import { NEXT_STATUS, TICKET_PRIORITY, TICKET_STATUS, formatDate } from '../labels.js'
 
 export default function TicketDetail({ id, user, onBack }) {
   const [jegy, setJegy] = useState(null)
   const [megjegyzes, setMegjegyzes] = useState('')
   const [hiba, setHiba] = useState('')
+  const [fotoUrl, setFotoUrl] = useState(null)
   const admin = isAdmin(user)
 
   const betoltes = useCallback(async () => {
@@ -19,6 +20,49 @@ export default function TicketDetail({ id, user, onBack }) {
   useEffect(() => {
     betoltes()
   }, [betoltes])
+
+  // A kép védett (token kell hozzá), ezért fetch-csel töltjük le és objectURL-t készítünk
+  useEffect(() => {
+    if (!jegy?.hasPhoto) {
+      setFotoUrl(null)
+      return
+    }
+    let url
+    let aktiv = true
+    api(`/tickets/${id}/photo`, { blob: true })
+      .then((b) => {
+        url = URL.createObjectURL(b)
+        if (aktiv) setFotoUrl(url)
+      })
+      .catch(() => aktiv && setFotoUrl(null))
+    return () => {
+      aktiv = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [id, jegy])
+
+  async function fotoFeltoltes(e) {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    setHiba('')
+    try {
+      await uploadPhoto(id, file)
+      betoltes()
+    } catch (err) {
+      setHiba(err.message)
+    }
+  }
+
+  async function fotoTorles() {
+    if (!window.confirm('Biztosan törlöd a fotót?')) return
+    try {
+      await api(`/tickets/${id}/photo`, { method: 'DELETE' })
+      betoltes()
+    } catch (err) {
+      setHiba(err.message)
+    }
+  }
 
   async function statuszValtas(status) {
     setHiba('')
@@ -75,6 +119,23 @@ export default function TicketDetail({ id, user, onBack }) {
           )}
         </p>
         <p className="description">{jegy.description}</p>
+
+        {fotoUrl && (
+          <a href={fotoUrl} target="_blank" rel="noreferrer">
+            <img className="ticket-photo" src={fotoUrl} alt="A hibáról készült fotó" />
+          </a>
+        )}
+        <div className="photo-actions">
+          <label className="file-button">
+            {jegy.hasPhoto ? 'Fotó cseréje' : 'Fotó hozzáadása'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={fotoFeltoltes} hidden />
+          </label>
+          {jegy.hasPhoto && (
+            <button type="button" className="danger" onClick={fotoTorles}>
+              Fotó törlése
+            </button>
+          )}
+        </div>
       </div>
 
       <h3>Megjegyzések</h3>

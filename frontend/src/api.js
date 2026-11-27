@@ -28,15 +28,18 @@ export function logout() {
 
 export const isAdmin = (user) => user?.role === 'Admin'
 
-export async function api(path, { method = 'GET', body } = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+// body lehet sima objektum (JSON-ként megy) vagy FormData (fájlfeltöltés).
+// blob: true esetén a választ Blob-ként adja vissza (pl. képhez).
+export async function api(path, { method = 'GET', body, blob = false } = {}) {
+  const isForm = body instanceof FormData
+  const headers = isForm ? {} : { 'Content-Type': 'application/json' }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
   const res = await fetch(`/api${path}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   })
 
   if (res.status === 401 && path !== '/auth/login') {
@@ -59,6 +62,16 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
 
   if (res.status === 204) return null
+  if (blob) return res.blob()
   const text = await res.text()
   return text ? JSON.parse(text) : null
+}
+
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+export function uploadPhoto(ticketId, file) {
+  if (file.size > MAX_PHOTO_BYTES) return Promise.reject(new Error('A fotó legfeljebb 5 MB lehet.'))
+  const form = new FormData()
+  form.append('file', file)
+  return api(`/tickets/${ticketId}/photo`, { method: 'POST', body: form })
 }

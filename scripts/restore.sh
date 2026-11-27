@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Visszaállítás mentésből.  Használat: ./scripts/restore.sh /var/backups/eszkozfoglalo/db_2026-11-27_0200.sql.gz
+# Visszaállítás mentésből.
+# Használat: ./scripts/restore.sh <db_....sql.gz> [uploads_....tar.gz]
+#   pl.:     ./scripts/restore.sh /var/backups/eszkozfoglalo/db_2026-11-27_0200.sql.gz /var/backups/eszkozfoglalo/uploads_2026-11-27_0200.tar.gz
 # FIGYELEM: a jelenlegi adatbázis tartalma elvész!
 set -euo pipefail
 
-if [ $# -ne 1 ] || [ ! -f "$1" ]; then
-  echo "Használat: $0 <mentés.sql.gz>"
+if [ $# -lt 1 ] || [ ! -f "$1" ] || { [ $# -ge 2 ] && [ ! -f "$2" ]; }; then
+  echo "Használat: $0 <db_mentés.sql.gz> [uploads_mentés.tar.gz]"
   exit 1
 fi
 
@@ -20,5 +22,12 @@ docker compose exec -T db psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE
 docker compose exec -T db psql -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE $POSTGRES_DB;"
 gunzip -c "$1" | docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" > /dev/null
 docker compose start backend
+
+# Fotók visszaállítása (ha megadták)
+if [ $# -ge 2 ]; then
+  sleep 3
+  docker compose exec -T backend sh -c 'rm -rf /app/uploads/* && tar xzf - -C /app/uploads' < "$2"
+  echo "Fotók visszaállítva."
+fi
 
 echo "Visszaállítás kész."

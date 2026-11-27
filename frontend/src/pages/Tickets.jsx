@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api, isAdmin } from '../api.js'
+import { api, isAdmin, uploadPhoto } from '../api.js'
 import { TICKET_PRIORITY, TICKET_STATUS, formatDate } from '../labels.js'
 import TicketDetail from './TicketDetail.jsx'
 
@@ -11,6 +11,8 @@ export default function Tickets({ user }) {
   const [statuszSzuro, setStatuszSzuro] = useState('')
   const [urlap, setUrlap] = useState(URES)
   const [nyitottId, setNyitottId] = useState(null)
+  const [foto, setFoto] = useState(null)
+  const [fotoKulcs, setFotoKulcs] = useState(0)
   const [hiba, setHiba] = useState('')
   const admin = isAdmin(user)
 
@@ -34,8 +36,17 @@ export default function Tickets({ user }) {
     e.preventDefault()
     setHiba('')
     try {
-      await api('/tickets', { method: 'POST', body: { ...urlap, deviceId: Number(urlap.deviceId) } })
+      const { id } = await api('/tickets', { method: 'POST', body: { ...urlap, deviceId: Number(urlap.deviceId) } })
+      if (foto) {
+        try {
+          await uploadPhoto(id, foto)
+        } catch (err) {
+          setHiba(`A jegy létrejött, de a fotó feltöltése nem sikerült: ${err.message}`)
+        }
+      }
       setUrlap(URES)
+      setFoto(null)
+      setFotoKulcs((k) => k + 1)
       betoltes()
     } catch (err) {
       setHiba(err.message)
@@ -83,6 +94,10 @@ export default function Tickets({ user }) {
             </option>
           ))}
         </select>
+        <label>
+          Fotó (nem kötelező, JPG/PNG/WEBP, max. 5 MB)
+          <input key={fotoKulcs} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => setFoto(e.target.files[0] ?? null)} />
+        </label>
         {hiba && <p className="error">{hiba}</p>}
         <button type="submit">Bejelentés</button>
       </form>

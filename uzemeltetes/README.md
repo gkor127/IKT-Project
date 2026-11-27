@@ -43,6 +43,7 @@ Ez a mappa a rendszerüzemeltetőknek (hálózatosoknak) szól: mit kaptok a fej
      │ PostgreSQL │        │ Uptime Kuma  │ 127.0.0.1:3001
      │  :5432     │        │ (monitorozás)│
      └────────────┘        └──────────────┘
+  Volume-ok: db_data (adatbázis), uploads (hibajegy-fotók), kuma_data
 ```
 
 ## Portok

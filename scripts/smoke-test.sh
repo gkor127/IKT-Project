@@ -40,6 +40,18 @@ $C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"InPro
 $C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"Resolved","comment":"kész"}' > /dev/null
 ok "hibajegy: Új -> Folyamatban -> Megoldva"
 
+TMPD=$(mktemp -d)
+printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR' > "$TMPD/kep.png"
+echo '<script>alert(1)</script>' > "$TMPD/hamis.jpg"
+$C -X POST "$BASE/api/tickets/$TICKET/photo" -H "Authorization: Bearer $TOKEN" -F "file=@$TMPD/kep.png" > /dev/null
+$C "$BASE/api/tickets/$TICKET/photo" -H "Authorization: Bearer $TOKEN" -o "$TMPD/le.png"
+cmp -s "$TMPD/kep.png" "$TMPD/le.png" && ok "fotó feltöltés és letöltés"
+CODE=$(curl -sk -o /dev/null -w '%{http_code}' -X POST "$BASE/api/tickets/$TICKET/photo" \
+  -H "Authorization: Bearer $TOKEN" -F "file=@$TMPD/hamis.jpg")
+[ "$CODE" = "400" ] && ok "nem kép fájl elutasítva (400)"
+$C -X DELETE "$BASE/api/tickets/$TICKET/photo" "${AUTH[@]}" > /dev/null
+rm -rf "$TMPD"
+
 $C "$BASE/api/stats" "${AUTH[@]}" | grep -q '"openTickets"' && ok "statisztika"
 
 UEMAIL="smoke$(date +%s)@teszt.local"

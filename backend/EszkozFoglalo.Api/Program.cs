@@ -20,6 +20,7 @@ if (string.IsNullOrEmpty(jwtSecret) || jwtSecret.Length < 32)
 builder.Services.AddDbContext<AppDbContext>(o => o.UseNpgsql(connectionString));
 builder.Services.AddScoped<BookingService>();
 builder.Services.AddSingleton<TokenService>();
+builder.Services.AddSingleton<PhotoStorage>();
 
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));

@@ -165,7 +165,7 @@ Napi automatikus mentés cronból: ld. a `scripts/backup.sh` elejét.
 - Bejelentkezés JWT-vel, szerepkörök (Diák / Tanár / Admin), saját jelszó módosítása
 - Termek és eszközök kezelése (admin), sorozatszám, állapot, QR-kód azonosító
 - Foglalás eszközre vagy teremre, ütközésvizsgálattal; naptár- és listanézet; lemondás
-- Hibajegyek: cím, prioritás, felelős, megjegyzések, státuszváltás (Új → Folyamatban → Megoldva/Elutasítva)
+- Hibajegyek: cím, prioritás, felelős, megjegyzések, fotó (JPG/PNG/WEBP, max. 5 MB), státuszváltás (Új → Folyamatban → Megoldva/Elutasítva)
 - Felhasználókezelés (admin): létrehozás, szerepkör, letiltás, jelszó-visszaállítás
 - Statisztika (admin): legtöbbet foglalt / leggyakrabban hibás eszközök, nyitott jegyek, átlagos megoldási idő
 - EF Core migrációk, `/api/health`, Swagger
@@ -182,7 +182,6 @@ Ha módosul a modell (`Models/Entities.cs`), új migráció kell:
 ## Következő lépések (TODO)
 
 - [ ] Fejlesztők: e-mail értesítések (foglalás, jegy státuszváltás)
-- [ ] Fejlesztők: fotó feltöltése hibajegyhez (`PhotoPath` már van a modellben)
 - [ ] Fejlesztők: QR-kód nyomtatása eszközönként, beolvasva hibajegy nyitása
 - [ ] Fejlesztők: LDAP/AD bejelentkezés (az üzemeltetőkkel közösen)
 - [ ] Üzemeltetők: ld. [`uzemeltetes/atadasi-checklist.md`](uzemeltetes/atadasi-checklist.md)
