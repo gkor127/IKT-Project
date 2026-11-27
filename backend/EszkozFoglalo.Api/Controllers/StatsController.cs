@@ -48,19 +48,22 @@ public class StatsController : ControllerBase
             .Select(g => new { g.Key, Count = g.Count() })
             .ToListAsync();
 
-        var mostBooked = await _db.Bookings
-            .Where(b => b.DeviceId != null && b.Status == BookingStatus.Active && b.StartTime >= since)
-            .GroupBy(b => b.Device!.Name)
-            .Select(g => new CountItem(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count).Take(5)
-            .ToListAsync();
+        // Névtelen típusba vetítünk, mert a record konstruktorára rendezést az EF nem tudja SQL-re fordítani
+        var mostBooked = (await _db.Bookings
+                .Where(b => b.DeviceId != null && b.Status == BookingStatus.Active && b.StartTime >= since)
+                .GroupBy(b => b.Device!.Name)
+                .Select(g => new { Name = g.Key, Count = g.Count() })
+                .OrderByDescending(x => x.Count).Take(5)
+                .ToListAsync())
+            .Select(x => new CountItem(x.Name, x.Count)).ToList();
 
-        var mostFaulty = await _db.Tickets
-            .Where(t => t.CreatedAt >= since)
-            .GroupBy(t => t.Device!.Name)
-            .Select(g => new CountItem(g.Key, g.Count()))
-            .OrderByDescending(x => x.Count).Take(5)
-            .ToListAsync();
+        var mostFaulty = (await _db.Tickets
+                .Where(t => t.CreatedAt >= since)
+                .GroupBy(t => t.Device!.Name)
+                .Select(g => new { Name = g.Key, Count = g.Count() })
+                .OrderByDescending(x => x.Count).Take(5)
+                .ToListAsync())
+            .Select(x => new CountItem(x.Name, x.Count)).ToList();
 
         // Átlagos megoldási idő órában (a lezárt jegyekből) – memóriában számolva, adatbázistól függetlenül
         var resolved = await _db.Tickets
