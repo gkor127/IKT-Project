@@ -1,4 +1,5 @@
-# Kézzel indítható: új EF migrációt generál, és artifactként letölthetővé teszi.
+# Kézzel indítható: új EF migrációt generál, és a "migration/<név>" ágra commitolja.
+# Utána: git fetch origin migration/<név> && git merge origin/migration/<név>
 # Actions fül -> "EF migráció" -> Run workflow -> név megadása
 name: EF migráció
 
@@ -8,6 +9,9 @@ on:
       name:
         description: 'A migráció neve (pl. AddRooms)'
         required: true
+
+permissions:
+  contents: write
 
 jobs:
   migration:
@@ -24,7 +28,11 @@ jobs:
           DB_CONNECTION: "Host=localhost;Database=x;Username=x;Password=x"
           JWT_SECRET: "csak-a-migracio-generalasahoz-kell-32-karakter"
         run: dotnet ef migrations add "${{ inputs.name }}" --output-dir Data/Migrations
-      - uses: actions/upload-artifact@v4
-        with:
-          name: migration
-          path: backend/EszkozFoglalo.Api/Data/Migrations/
+      - name: Commit a migration/<név> ágra
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -b "migration/${{ inputs.name }}"
+          git add backend/EszkozFoglalo.Api/Data/Migrations
+          git commit -m "EF migráció: ${{ inputs.name }}"
+          git push origin "migration/${{ inputs.name }}"
