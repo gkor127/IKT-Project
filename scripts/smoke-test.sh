@@ -40,5 +40,15 @@ $C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"InPro
 $C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"Resolved","comment":"kész"}' > /dev/null
 ok "hibajegy: Új -> Folyamatban -> Megoldva"
 
+UEMAIL="smoke$(date +%s)@teszt.local"
+UID_=$($C -X POST "$BASE/api/users" "${AUTH[@]}" \
+  -d "{\"email\":\"$UEMAIL\",\"fullName\":\"Teszt Diák\",\"password\":\"Diak12345\",\"role\":\"Diák\"}" \
+  | sed -E 's/.*"id":([0-9]+).*/\1/')
+STOKEN=$($C -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$UEMAIL\",\"password\":\"Diak12345\"}" | sed -E 's/.*"token":"([^"]+)".*/\1/')
+CODE=$(curl -sk -o /dev/null -w '%{http_code}' "$BASE/api/users" -H "Authorization: Bearer $STOKEN")
+[ "$CODE" = "403" ] && ok "diák nem éri el a felhasználókezelést (403)"
+$C -X DELETE "$BASE/api/users/$UID_" "${AUTH[@]}" > /dev/null
+
 $C -X DELETE "$BASE/api/devices/$DEV" "${AUTH[@]}" > /dev/null && ok "takarítás"
 echo "Minden rendben."

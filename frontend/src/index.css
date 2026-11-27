@@ -89,3 +89,4 @@ select.narrow { max-width: 240px; }
 .badge.Available { background: #dcfce7; }
 .badge.UnderRepair { background: #fef3c7; }
 .badge.Retired { background: #e5e7eb; }
+tr.inactive td { color: #9ca3af; }

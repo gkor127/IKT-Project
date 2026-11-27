@@ -5,12 +5,16 @@ import Devices from './pages/Devices.jsx'
 import Rooms from './pages/Rooms.jsx'
 import Bookings from './pages/Bookings.jsx'
 import Tickets from './pages/Tickets.jsx'
+import Users from './pages/Users.jsx'
+import Profile from './pages/Profile.jsx'
 
 const OLDALAK = [
   { id: 'bookings', cim: 'Foglalások', komponens: Bookings },
   { id: 'devices', cim: 'Eszközök', komponens: Devices },
   { id: 'rooms', cim: 'Termek', komponens: Rooms },
   { id: 'tickets', cim: 'Hibajegyek', komponens: Tickets },
+  { id: 'users', cim: 'Felhasználók', komponens: Users, csakAdmin: true },
+  { id: 'profile', cim: 'Profil', komponens: Profile },
 ]
 
 export default function App() {
