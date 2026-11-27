@@ -1,51 +1,58 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api.js'
+import { useCallback, useEffect, useState } from 'react'
+import { api, isAdmin } from '../api.js'
+import { formatDate } from '../labels.js'
 
-// TODO: később naptárnézet (pl. FullCalendar)
-function formaz(datum) {
-  return new Date(datum).toLocaleString('hu-HU', { dateStyle: 'short', timeStyle: 'short' })
-}
+const URES = { tipus: 'device', targetId: '', start: '', end: '', note: '' }
 
 export default function Bookings({ user }) {
   const [eszkozok, setEszkozok] = useState([])
+  const [termek, setTermek] = useState([])
   const [foglalasok, setFoglalasok] = useState([])
   const [csakSajat, setCsakSajat] = useState(false)
-  const [urlap, setUrlap] = useState({ deviceId: '', start: '', end: '', note: '' })
+  const [urlap, setUrlap] = useState(URES)
   const [hiba, setHiba] = useState('')
   const [siker, setSiker] = useState('')
+  const diak = user.role === 'Diák'
 
-  async function betoltes() {
+  const betoltes = useCallback(async () => {
     try {
       setFoglalasok(await api(`/bookings?mine=${csakSajat}`))
     } catch (err) {
       setHiba(err.message)
     }
-  }
+  }, [csakSajat])
 
   useEffect(() => {
-    api('/devices').then((d) => setEszkozok(d.filter((x) => x.isAvailable)))
-  }, [])
+    Promise.all([api('/devices?status=Available'), api('/rooms')])
+      .then(([d, r]) => {
+        setEszkozok(diak ? d.filter((x) => x.studentBookable) : d)
+        setTermek(r.filter((x) => x.isBookable))
+      })
+      .catch((err) => setHiba(err.message))
+  }, [diak])
 
   useEffect(() => {
     betoltes()
-  }, [csakSajat])
+  }, [betoltes])
 
   async function foglalas(e) {
     e.preventDefault()
     setHiba('')
     setSiker('')
+    const id = Number(urlap.targetId)
     try {
       await api('/bookings', {
         method: 'POST',
         body: {
-          deviceId: Number(urlap.deviceId),
-          start: new Date(urlap.start).toISOString(),
-          end: new Date(urlap.end).toISOString(),
+          deviceId: urlap.tipus === 'device' ? id : null,
+          roomId: urlap.tipus === 'room' ? id : null,
+          startTime: new Date(urlap.start).toISOString(),
+          endTime: new Date(urlap.end).toISOString(),
           note: urlap.note || null,
         },
       })
       setSiker('Sikeres foglalás!')
-      setUrlap({ deviceId: '', start: '', end: '', note: '' })
+      setUrlap({ ...URES, tipus: urlap.tipus })
       betoltes()
     } catch (err) {
       setHiba(err.message)
@@ -53,7 +60,7 @@ export default function Bookings({ user }) {
   }
 
   async function lemondas(id) {
-    if (!confirm('Biztosan lemondod a foglalást?')) return
+    if (!window.confirm('Biztosan lemondod a foglalást?')) return
     try {
       await api(`/bookings/${id}`, { method: 'DELETE' })
       betoltes()
@@ -62,17 +69,31 @@ export default function Bookings({ user }) {
     }
   }
 
+  const celpontok = urlap.tipus === 'device' ? eszkozok : termek
+
   return (
     <section>
       <h2>Foglalások</h2>
 
       <form onSubmit={foglalas} className="card">
         <h3>Új foglalás</h3>
-        <select value={urlap.deviceId} onChange={(e) => setUrlap({ ...urlap, deviceId: e.target.value })} required>
-          <option value="">Válassz eszközt…</option>
-          {eszkozok.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name} ({d.location})
+        {!diak && (
+          <div className="toggle">
+            <label className="inline">
+              <input type="radio" checked={urlap.tipus === 'device'} onChange={() => setUrlap({ ...urlap, tipus: 'device', targetId: '' })} />
+              Eszköz
+            </label>
+            <label className="inline">
+              <input type="radio" checked={urlap.tipus === 'room'} onChange={() => setUrlap({ ...urlap, tipus: 'room', targetId: '' })} />
+              Terem
+            </label>
+          </div>
+        )}
+        <select value={urlap.targetId} onChange={(e) => setUrlap({ ...urlap, targetId: e.target.value })} required>
+          <option value="">{urlap.tipus === 'device' ? 'Válassz eszközt…' : 'Válassz termet…'}</option>
+          {celpontok.map((x) => (
+            <option key={x.id} value={x.id}>
+              {urlap.tipus === 'device' ? `${x.name}${x.roomName ? ` (${x.roomName})` : ''}` : `${x.name} – ${x.building}, ${x.capacity} fő`}
             </option>
           ))}
         </select>
@@ -98,7 +119,7 @@ export default function Bookings({ user }) {
       <table>
         <thead>
           <tr>
-            <th>Eszköz</th>
+            <th>Mit</th>
             <th>Kezdés</th>
             <th>Vége</th>
             <th>Foglaló</th>
@@ -109,13 +130,13 @@ export default function Bookings({ user }) {
         <tbody>
           {foglalasok.map((b) => (
             <tr key={b.id}>
-              <td>{b.deviceName}</td>
-              <td>{formaz(b.start)}</td>
-              <td>{formaz(b.end)}</td>
+              <td>{b.targetName}</td>
+              <td>{formatDate(b.startTime)}</td>
+              <td>{formatDate(b.endTime)}</td>
               <td>{b.userName}</td>
               <td>{b.note}</td>
               <td>
-                {(b.userName === user.name || user.role === 'Admin') && (
+                {(b.userName === user.fullName || isAdmin(user)) && (
                   <button className="danger" onClick={() => lemondas(b.id)}>Lemondás</button>
                 )}
               </td>

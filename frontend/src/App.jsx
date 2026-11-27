@@ -2,41 +2,53 @@ import { useState } from 'react'
 import { getUser, logout } from './api.js'
 import Login from './pages/Login.jsx'
 import Devices from './pages/Devices.jsx'
+import Rooms from './pages/Rooms.jsx'
 import Bookings from './pages/Bookings.jsx'
 import Tickets from './pages/Tickets.jsx'
 
-const ROLE_NEVEK = { Student: 'Diák', Teacher: 'Tanár', Admin: 'Rendszergazda' }
+const OLDALAK = [
+  { id: 'bookings', cim: 'Foglalások', komponens: Bookings },
+  { id: 'devices', cim: 'Eszközök', komponens: Devices },
+  { id: 'rooms', cim: 'Termek', komponens: Rooms },
+  { id: 'tickets', cim: 'Hibajegyek', komponens: Tickets },
+]
 
 export default function App() {
   const [user, setUser] = useState(getUser())
-  const [oldal, setOldal] = useState('devices')
+  const [oldal, setOldal] = useState('bookings')
 
   if (!user) return <Login onLogin={setUser} />
 
-  const kilepes = () => {
-    logout()
-    setUser(null)
-  }
+  const lathato = OLDALAK.filter((o) => !o.csakAdmin || user.role === 'Admin')
+  const Aktualis = (lathato.find((o) => o.id === oldal) ?? lathato[0]).komponens
 
   return (
     <div className="app">
       <header>
         <h1>Eszközfoglaló</h1>
         <nav>
-          <button className={oldal === 'devices' ? 'active' : ''} onClick={() => setOldal('devices')}>Eszközök</button>
-          <button className={oldal === 'bookings' ? 'active' : ''} onClick={() => setOldal('bookings')}>Foglalások</button>
-          <button className={oldal === 'tickets' ? 'active' : ''} onClick={() => setOldal('tickets')}>Hibajegyek</button>
+          {lathato.map((o) => (
+            <button key={o.id} className={oldal === o.id ? 'active' : ''} onClick={() => setOldal(o.id)}>
+              {o.cim}
+            </button>
+          ))}
         </nav>
         <div className="user">
-          {user.name} ({ROLE_NEVEK[user.role]})
-          <button onClick={kilepes}>Kilépés</button>
+          {user.fullName} ({user.role})
+          <button
+            className="secondary"
+            onClick={() => {
+              logout()
+              setUser(null)
+            }}
+          >
+            Kilépés
+          </button>
         </div>
       </header>
 
       <main>
-        {oldal === 'devices' && <Devices user={user} />}
-        {oldal === 'bookings' && <Bookings user={user} />}
-        {oldal === 'tickets' && <Tickets user={user} />}
+        <Aktualis user={user} />
       </main>
     </div>
   )

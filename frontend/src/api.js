@@ -9,18 +9,24 @@ export function getToken() {
 
 export function setSession(data) {
   localStorage.setItem(TOKEN_KEY, data.token)
-  localStorage.setItem('user', JSON.stringify({ name: data.name, role: data.role }))
+  localStorage.setItem('user', JSON.stringify({ fullName: data.fullName, role: data.role }))
 }
 
 export function getUser() {
-  const raw = localStorage.getItem('user')
-  return raw ? JSON.parse(raw) : null
+  try {
+    const raw = localStorage.getItem('user')
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
 }
 
 export function logout() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem('user')
 }
+
+export const isAdmin = (user) => user?.role === 'Admin'
 
 export async function api(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' }
@@ -33,7 +39,7 @@ export async function api(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   })
 
-  if (res.status === 401) {
+  if (res.status === 401 && path !== '/auth/login') {
     logout()
     window.location.reload()
     return
@@ -43,7 +49,9 @@ export async function api(path, { method = 'GET', body } = {}) {
     let message = `Hiba történt (${res.status})`
     try {
       const data = await res.json()
-      message = data.message || data.title || message
+      // Validációs hibák (ASP.NET ProblemDetails) összefűzése
+      if (data.errors) message = Object.values(data.errors).flat().join(' ')
+      else message = data.message || data.title || message
     } catch {
       // nincs JSON válasz
     }

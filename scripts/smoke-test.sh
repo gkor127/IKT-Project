@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Füstteszt egy futó rendszer ellen: ./scripts/smoke-test.sh https://localhost admin@iskola.local 'jelszo'
+# A CI is ezt futtatja, de telepítés után az üzemeltetők is használhatják.
+set -euo pipefail
+
+BASE="${1:-https://localhost}"
+EMAIL="${2:-admin@iskola.local}"
+PASS="${3:-Admin123!}"
+C="curl -sk --fail-with-body"
+ok() { echo "  OK  $1"; }
+
+echo "Füstteszt: $BASE"
+
+$C "$BASE/api/health" | grep -q '"ok"' && ok "health"
+
+TOKEN=$($C -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}" | sed -E 's/.*"token":"([^"]+)".*/\1/')
+[ -n "$TOKEN" ] && ok "bejelentkezés"
+AUTH=(-H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json')
+
+SERIAL="SMOKE-$(date +%s)"
+DEV=$($C -X POST "$BASE/api/devices" "${AUTH[@]}" \
+  -d "{\"name\":\"Füstteszt eszköz\",\"type\":\"teszt\",\"serialNumber\":\"$SERIAL\",\"roomId\":null}" \
+  | sed -E 's/.*"id":([0-9]+).*/\1/')
+ok "eszköz létrehozva (#$DEV)"
+
+START=$(date -u -d '+1 day 08:00' +%Y-%m-%dT%H:%M:%SZ)
+END=$(date -u -d '+1 day 10:00' +%Y-%m-%dT%H:%M:%SZ)
+$C -X POST "$BASE/api/bookings" "${AUTH[@]}" \
+  -d "{\"deviceId\":$DEV,\"startTime\":\"$START\",\"endTime\":\"$END\"}" > /dev/null && ok "foglalás"
+
+CODE=$(curl -sk -o /dev/null -w '%{http_code}' -X POST "$BASE/api/bookings" "${AUTH[@]}" \
+  -d "{\"deviceId\":$DEV,\"startTime\":\"$START\",\"endTime\":\"$END\"}")
+[ "$CODE" = "409" ] && ok "ütköző foglalás elutasítva (409)"
+
+TICKET=$($C -X POST "$BASE/api/tickets" "${AUTH[@]}" \
+  -d "{\"deviceId\":$DEV,\"title\":\"Teszt hiba\",\"description\":\"Füstteszt hibajegy\"}" \
+  | sed -E 's/.*"id":([0-9]+).*/\1/')
+$C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"InProgress"}' > /dev/null
+$C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"Resolved","comment":"kész"}' > /dev/null
+ok "hibajegy: Új -> Folyamatban -> Megoldva"
+
+$C -X DELETE "$BASE/api/devices/$DEV" "${AUTH[@]}" > /dev/null && ok "takarítás"
+echo "Minden rendben."

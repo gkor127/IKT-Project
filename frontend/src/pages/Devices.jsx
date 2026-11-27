@@ -1,32 +1,57 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api.js'
+import { useCallback, useEffect, useState } from 'react'
+import { api, isAdmin } from '../api.js'
+import { DEVICE_STATUS } from '../labels.js'
 
-const URES = { name: '', type: 'projektor', location: '', isAvailable: true, studentsCanBook: false }
+const URES = { name: '', type: 'projektor', serialNumber: '', roomId: '', status: 'Available', studentBookable: false }
 
 export default function Devices({ user }) {
   const [eszkozok, setEszkozok] = useState([])
+  const [termek, setTermek] = useState([])
   const [szuro, setSzuro] = useState('')
-  const [uj, setUj] = useState(URES)
+  const [urlap, setUrlap] = useState(URES)
+  const [szerkesztettId, setSzerkesztettId] = useState(null)
   const [hiba, setHiba] = useState('')
-  const admin = user.role === 'Admin'
+  const admin = isAdmin(user)
 
-  async function betoltes() {
+  const betoltes = useCallback(async () => {
     try {
-      setEszkozok(await api('/devices'))
+      const [d, r] = await Promise.all([api('/devices'), api('/rooms')])
+      setEszkozok(d)
+      setTermek(r)
     } catch (err) {
       setHiba(err.message)
     }
-  }
+  }, [])
 
   useEffect(() => {
     betoltes()
-  }, [])
+  }, [betoltes])
 
-  async function hozzaadas(e) {
+  function szerkesztes(d) {
+    setSzerkesztettId(d.id)
+    setUrlap({
+      name: d.name,
+      type: d.type,
+      serialNumber: d.serialNumber,
+      roomId: d.roomId ?? '',
+      status: d.status,
+      studentBookable: d.studentBookable,
+    })
+  }
+
+  function megse() {
+    setSzerkesztettId(null)
+    setUrlap(URES)
+  }
+
+  async function mentes(e) {
     e.preventDefault()
+    setHiba('')
+    const body = { ...urlap, roomId: urlap.roomId ? Number(urlap.roomId) : null }
     try {
-      await api('/devices', { method: 'POST', body: uj })
-      setUj(URES)
+      if (szerkesztettId) await api(`/devices/${szerkesztettId}`, { method: 'PUT', body })
+      else await api('/devices', { method: 'POST', body })
+      megse()
       betoltes()
     } catch (err) {
       setHiba(err.message)
@@ -34,28 +59,39 @@ export default function Devices({ user }) {
   }
 
   async function torles(id) {
-    if (!confirm('Biztosan törlöd az eszközt?')) return
-    await api(`/devices/${id}`, { method: 'DELETE' })
-    betoltes()
+    if (!window.confirm('Biztosan törlöd az eszközt? A foglalásai és hibajegyei is törlődnek.')) return
+    try {
+      await api(`/devices/${id}`, { method: 'DELETE' })
+      betoltes()
+    } catch (err) {
+      setHiba(err.message)
+    }
   }
 
+  const keresett = szuro.toLowerCase()
   const lista = eszkozok.filter(
-    (d) => !szuro || d.name.toLowerCase().includes(szuro.toLowerCase()) || d.type.includes(szuro.toLowerCase()),
+    (d) =>
+      !keresett ||
+      d.name.toLowerCase().includes(keresett) ||
+      d.type.toLowerCase().includes(keresett) ||
+      d.serialNumber.toLowerCase().includes(keresett),
   )
 
   return (
     <section>
-      <h2>Eszközök és termek</h2>
+      <h2>Eszközök</h2>
       {hiba && <p className="error">{hiba}</p>}
-      <input placeholder="Keresés név vagy típus szerint…" value={szuro} onChange={(e) => setSzuro(e.target.value)} />
+      <input placeholder="Keresés név, típus vagy sorozatszám szerint…" value={szuro} onChange={(e) => setSzuro(e.target.value)} />
 
       <table>
         <thead>
           <tr>
             <th>Név</th>
             <th>Típus</th>
+            <th>Sorozatszám</th>
             <th>Hely</th>
             <th>Állapot</th>
+            <th>Diák foglalhatja</th>
             {admin && <th></th>}
           </tr>
         </thead>
@@ -64,10 +100,15 @@ export default function Devices({ user }) {
             <tr key={d.id}>
               <td>{d.name}</td>
               <td>{d.type}</td>
-              <td>{d.location}</td>
-              <td>{d.isAvailable ? 'Foglalható' : 'Javítás alatt'}</td>
+              <td>{d.serialNumber}</td>
+              <td>{d.roomName ?? '–'}</td>
+              <td>
+                <span className={`badge ${d.status}`}>{DEVICE_STATUS[d.status]}</span>
+              </td>
+              <td>{d.studentBookable ? 'igen' : 'nem'}</td>
               {admin && (
-                <td>
+                <td className="actions">
+                  <button onClick={() => szerkesztes(d)}>Szerkesztés</button>
                   <button className="danger" onClick={() => torles(d.id)}>Törlés</button>
                 </td>
               )}
@@ -77,25 +118,50 @@ export default function Devices({ user }) {
       </table>
 
       {admin && (
-        <form onSubmit={hozzaadas} className="card">
-          <h3>Új eszköz</h3>
-          <input placeholder="Név" value={uj.name} onChange={(e) => setUj({ ...uj, name: e.target.value })} required />
-          <select value={uj.type} onChange={(e) => setUj({ ...uj, type: e.target.value })}>
-            <option value="projektor">projektor</option>
-            <option value="laptop">laptop</option>
-            <option value="terem">terem</option>
-            <option value="egyéb">egyéb</option>
+        <form onSubmit={mentes} className="card">
+          <h3>{szerkesztettId ? 'Eszköz szerkesztése' : 'Új eszköz'}</h3>
+          <input placeholder="Név" value={urlap.name} onChange={(e) => setUrlap({ ...urlap, name: e.target.value })} required />
+          <input
+            placeholder="Típus (pl. projektor, laptop)"
+            value={urlap.type}
+            onChange={(e) => setUrlap({ ...urlap, type: e.target.value })}
+            required
+          />
+          <input
+            placeholder="Sorozatszám"
+            value={urlap.serialNumber}
+            onChange={(e) => setUrlap({ ...urlap, serialNumber: e.target.value })}
+            required
+          />
+          <select value={urlap.roomId} onChange={(e) => setUrlap({ ...urlap, roomId: e.target.value })}>
+            <option value="">Nincs terem (pl. szertár)</option>
+            {termek.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name} ({r.building})
+              </option>
+            ))}
           </select>
-          <input placeholder="Hely" value={uj.location} onChange={(e) => setUj({ ...uj, location: e.target.value })} />
+          <select value={urlap.status} onChange={(e) => setUrlap({ ...urlap, status: e.target.value })}>
+            {Object.entries(DEVICE_STATUS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
           <label className="inline">
             <input
               type="checkbox"
-              checked={uj.studentsCanBook}
-              onChange={(e) => setUj({ ...uj, studentsCanBook: e.target.checked })}
+              checked={urlap.studentBookable}
+              onChange={(e) => setUrlap({ ...urlap, studentBookable: e.target.checked })}
             />
             Diák is foglalhatja
           </label>
-          <button type="submit">Hozzáadás</button>
+          <button type="submit">{szerkesztettId ? 'Mentés' : 'Hozzáadás'}</button>
+          {szerkesztettId && (
+            <button type="button" className="secondary" onClick={megse}>
+              Mégse
+            </button>
+          )}
         </form>
       )}
     </section>

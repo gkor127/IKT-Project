@@ -37,12 +37,28 @@ jobs:
       - run: npm run lint
       - run: npm run build
 
-  docker:
+  # A teljes rendszer felhúzása docker compose-zal és füstteszt élő API ellen
+  e2e:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
-      - name: Docker image-ek buildelése
+      - name: .env és self-signed tanúsítvány
         run: |
-          docker build -t eszkozfoglalo-backend backend/EszkozFoglalo.Api
-          docker build -t eszkozfoglalo-frontend frontend
+          cp .env.example .env
+          sed -i 's/^JWT_SECRET=.*/JWT_SECRET=ci-teszt-titok-ami-legalabb-32-karakter-hosszu/' .env
+          sed -i 's/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=CiTeszt123!/' .env
+          openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout nginx/certs/server.key \
+            -out nginx/certs/server.crt -subj "/CN=localhost"
+      - run: docker compose up -d --build
+      - name: Várakozás az indulásra
+        run: |
+          for i in $(seq 1 60); do
+            curl -skf https://localhost/api/health && exit 0
+            sleep 2
+          done
+          docker compose logs backend
+          exit 1
+      - run: ./scripts/smoke-test.sh https://localhost admin@iskola.local 'CiTeszt123!'
+      - if: failure()
+        run: docker compose logs

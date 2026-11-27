@@ -1,57 +1,58 @@
-import { useEffect, useState } from 'react'
-import { api } from '../api.js'
+import { useCallback, useEffect, useState } from 'react'
+import { api, isAdmin } from '../api.js'
+import { TICKET_PRIORITY, TICKET_STATUS, formatDate } from '../labels.js'
+import TicketDetail from './TicketDetail.jsx'
 
-const STATUSZ = { New: 'Új', InProgress: 'Folyamatban', Resolved: 'Megoldva', Rejected: 'Elutasítva' }
-const PRIORITAS = { Low: 'Alacsony', Medium: 'Közepes', High: 'Magas' }
-
-// Melyik állapotból hova lehet lépni (ugyanaz, mint a backendben)
-const KOVETKEZO = {
-  New: ['InProgress', 'Rejected'],
-  InProgress: ['Resolved', 'Rejected'],
-  Resolved: [],
-  Rejected: [],
-}
+const URES = { deviceId: '', title: '', description: '', priority: 'Medium' }
 
 export default function Tickets({ user }) {
   const [eszkozok, setEszkozok] = useState([])
   const [jegyek, setJegyek] = useState([])
-  const [urlap, setUrlap] = useState({ deviceId: '', description: '', priority: 'Medium' })
+  const [statuszSzuro, setStatuszSzuro] = useState('')
+  const [urlap, setUrlap] = useState(URES)
+  const [nyitottId, setNyitottId] = useState(null)
   const [hiba, setHiba] = useState('')
-  const admin = user.role === 'Admin'
+  const admin = isAdmin(user)
 
-  async function betoltes() {
+  const betoltes = useCallback(async () => {
     try {
-      setJegyek(await api('/tickets'))
+      setJegyek(await api(`/tickets${statuszSzuro ? `?status=${statuszSzuro}` : ''}`))
     } catch (err) {
       setHiba(err.message)
     }
-  }
+  }, [statuszSzuro])
 
   useEffect(() => {
-    api('/devices').then(setEszkozok)
-    betoltes()
+    api('/devices').then(setEszkozok).catch((err) => setHiba(err.message))
   }, [])
+
+  useEffect(() => {
+    betoltes()
+  }, [betoltes])
 
   async function bejelentes(e) {
     e.preventDefault()
     setHiba('')
     try {
       await api('/tickets', { method: 'POST', body: { ...urlap, deviceId: Number(urlap.deviceId) } })
-      setUrlap({ deviceId: '', description: '', priority: 'Medium' })
+      setUrlap(URES)
       betoltes()
     } catch (err) {
       setHiba(err.message)
     }
   }
 
-  async function statuszValtas(id, status) {
-    try {
-      await api(`/tickets/${id}/status`, { method: 'PATCH', body: { status } })
-      betoltes()
-    } catch (err) {
-      setHiba(err.message)
-    }
-  }
+  if (nyitottId)
+    return (
+      <TicketDetail
+        id={nyitottId}
+        user={user}
+        onBack={() => {
+          setNyitottId(null)
+          betoltes()
+        }}
+      />
+    )
 
   return (
     <section>
@@ -63,19 +64,20 @@ export default function Tickets({ user }) {
           <option value="">Melyik eszköz?</option>
           {eszkozok.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.name}
+              {d.name} ({d.serialNumber})
             </option>
           ))}
         </select>
+        <input placeholder="Rövid cím (pl. Nem kapcsol be)" value={urlap.title} onChange={(e) => setUrlap({ ...urlap, title: e.target.value })} required minLength={3} />
         <textarea
-          placeholder="Mi a hiba? (legalább 5 karakter)"
+          placeholder="Mi a hiba pontosan? (legalább 5 karakter)"
           value={urlap.description}
           onChange={(e) => setUrlap({ ...urlap, description: e.target.value })}
           required
           minLength={5}
         />
         <select value={urlap.priority} onChange={(e) => setUrlap({ ...urlap, priority: e.target.value })}>
-          {Object.entries(PRIORITAS).map(([k, v]) => (
+          {Object.entries(TICKET_PRIORITY).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
@@ -85,38 +87,41 @@ export default function Tickets({ user }) {
         <button type="submit">Bejelentés</button>
       </form>
 
+      <select className="narrow" value={statuszSzuro} onChange={(e) => setStatuszSzuro(e.target.value)}>
+        <option value="">Minden státusz</option>
+        {Object.entries(TICKET_STATUS).map(([k, v]) => (
+          <option key={k} value={k}>
+            {v}
+          </option>
+        ))}
+      </select>
+
       <table>
         <thead>
           <tr>
             <th>#</th>
+            <th>Cím</th>
             <th>Eszköz</th>
-            <th>Leírás</th>
             <th>Prioritás</th>
             <th>Státusz</th>
-            <th>Bejelentő</th>
-            {admin && <th>Művelet</th>}
+            {admin && <th>Bejelentő</th>}
+            {admin && <th>Felelős</th>}
+            <th>Létrehozva</th>
           </tr>
         </thead>
         <tbody>
           {jegyek.map((t) => (
-            <tr key={t.id}>
+            <tr key={t.id} className="clickable" onClick={() => setNyitottId(t.id)}>
               <td>{t.id}</td>
+              <td>{t.title}</td>
               <td>{t.deviceName}</td>
-              <td>{t.description}</td>
-              <td>{PRIORITAS[t.priority]}</td>
+              <td>{TICKET_PRIORITY[t.priority]}</td>
               <td>
-                <span className={`badge ${t.status}`}>{STATUSZ[t.status]}</span>
+                <span className={`badge ${t.status}`}>{TICKET_STATUS[t.status]}</span>
               </td>
-              <td>{t.reporterName}</td>
-              {admin && (
-                <td>
-                  {KOVETKEZO[t.status].map((s) => (
-                    <button key={s} onClick={() => statuszValtas(t.id, s)}>
-                      {STATUSZ[s]}
-                    </button>
-                  ))}
-                </td>
-              )}
+              {admin && <td>{t.reporterName}</td>}
+              {admin && <td>{t.assigneeName ?? '–'}</td>}
+              <td>{formatDate(t.createdAt)}</td>
             </tr>
           ))}
         </tbody>
