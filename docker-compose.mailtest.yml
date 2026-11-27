@@ -1,0 +1,16 @@
+# Teszt-levelezőszerver (Mailpit): a rendszer valódi SMTP-n küld, de a levelek nem mennek ki,
+# hanem a webes felületen nézhetők meg: http://localhost:8025
+# Használat:  docker compose -f docker-compose.yml -f docker-compose.mailtest.yml up -d
+services:
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  backend:
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_STARTTLS: "false"
+      SMTP_FROM: eszkozfoglalo@iskola.local

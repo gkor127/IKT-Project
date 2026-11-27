@@ -15,11 +15,13 @@ public class TicketsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly PhotoStorage _photos;
+    private readonly NotificationService _notify;
 
-    public TicketsController(AppDbContext db, PhotoStorage photos)
+    public TicketsController(AppDbContext db, PhotoStorage photos, NotificationService notify)
     {
         _db = db;
         _photos = photos;
+        _notify = notify;
     }
 
     // Admin minden jegyet lát, más csak a sajátját
@@ -76,6 +78,7 @@ public class TicketsController : ControllerBase
         };
         _db.Tickets.Add(ticket);
         await _db.SaveChangesAsync();
+        await _notify.TicketCreatedAsync(ticket);
         return Created($"/api/tickets/{ticket.Id}", new { ticket.Id });
     }
 
@@ -102,6 +105,7 @@ public class TicketsController : ControllerBase
             _db.TicketComments.Add(new TicketComment { TicketId = id, UserId = this.CurrentUserId(), Content = req.Comment });
 
         await _db.SaveChangesAsync();
+        await _notify.TicketStatusChangedAsync(ticket, req.Comment);
         return NoContent();
     }
 
@@ -134,6 +138,7 @@ public class TicketsController : ControllerBase
         var comment = new TicketComment { TicketId = id, UserId = this.CurrentUserId(), Content = req.Content };
         _db.TicketComments.Add(comment);
         await _db.SaveChangesAsync();
+        await _notify.CommentAddedAsync(ticket, comment.UserId, comment.Content);
         return Created($"/api/tickets/{id}", new { comment.Id });
     }
 

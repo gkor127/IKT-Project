@@ -67,4 +67,16 @@ CODE=$(curl -sk -o /dev/null -w '%{http_code}' "$BASE/api/users" -H "Authorizati
 $C -X DELETE "$BASE/api/users/$UID_" "${AUTH[@]}" > /dev/null
 
 $C -X DELETE "$BASE/api/devices/$DEV" "${AUTH[@]}" > /dev/null && ok "takarítás"
+# E-mail ellenőrzés, ha fut a Mailpit teszt-levelezőszerver (MAILPIT_URL=http://localhost:8025)
+if [ -n "${MAILPIT_URL:-}" ]; then
+  for i in $(seq 1 10); do
+    N=$(curl -s "$MAILPIT_URL/api/v1/search?query=subject:%22Foglal%C3%A1s%20visszaigazolva%22" | sed -E 's/.*"messages_count":([0-9]+).*/\1/')
+    [ "${N:-0}" -gt 0 ] && break
+    sleep 1
+  done
+  [ "${N:-0}" -gt 0 ] && ok "foglalás visszaigazoló e-mail megérkezett"
+  N=$(curl -s "$MAILPIT_URL/api/v1/search?query=subject:%22%C3%9Aj%20hibajegy%22" | sed -E 's/.*"messages_count":([0-9]+).*/\1/')
+  [ "${N:-0}" -gt 0 ] && ok "új hibajegy e-mail az adminnak megérkezett"
+fi
+
 echo "Minden rendben."

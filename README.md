@@ -134,6 +134,8 @@ export JWT_SECRET="fejlesztoi-titok-legalabb-32-karakter-hosszu"
 dotnet run --urls http://localhost:8080
 ```
 
+E-mailek kipróbálása helyben (Mailpit, http://localhost:8025): `docker compose -f docker-compose.yml -f docker-compose.mailtest.yml up -d`
+
 Gyors adatbázis fejlesztéshez:
 `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=eszkozfoglalo postgres:16-alpine`
 
@@ -168,6 +170,7 @@ Napi automatikus mentés cronból: ld. a `scripts/backup.sh` elejét.
 - Foglalás eszközre vagy teremre, ütközésvizsgálattal; naptár- és listanézet; lemondás
 - Hibajegyek: cím, prioritás, felelős, megjegyzések, fotó (JPG/PNG/WEBP, max. 5 MB), státuszváltás (Új → Folyamatban → Megoldva/Elutasítva)
 - Felhasználókezelés (admin): létrehozás, szerepkör, letiltás, jelszó-visszaállítás
+- E-mail értesítések: foglalás, lemondás, új jegy, státuszváltás, megjegyzés (SMTP, ld. `uzemeltetes/08-email.md`)
 - Statisztika (admin): legtöbbet foglalt / leggyakrabban hibás eszközök, nyitott jegyek, átlagos megoldási idő
 - EF Core migrációk, `/api/health`, Swagger
 - Docker Compose, nginx HTTPS-sel, mentési szkriptek, füstteszt
@@ -182,6 +185,5 @@ Ha módosul a modell (`Models/Entities.cs`), új migráció kell:
 
 ## Következő lépések (TODO)
 
-- [ ] Fejlesztők: e-mail értesítések (foglalás, jegy státuszváltás)
 - [ ] Fejlesztők: LDAP/AD bejelentkezés (az üzemeltetőkkel közösen)
 - [ ] Üzemeltetők: ld. [`uzemeltetes/atadasi-checklist.md`](uzemeltetes/atadasi-checklist.md)

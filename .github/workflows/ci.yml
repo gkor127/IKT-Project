@@ -50,7 +50,7 @@ jobs:
           sed -i 's/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=CiTeszt123!/' .env
           openssl req -x509 -nodes -days 1 -newkey rsa:2048 -keyout nginx/certs/server.key \
             -out nginx/certs/server.crt -subj "/CN=localhost"
-      - run: docker compose up -d --build
+      - run: docker compose -f docker-compose.yml -f docker-compose.mailtest.yml up -d --build
       - name: Várakozás az indulásra
         run: |
           for i in $(seq 1 60); do
@@ -60,5 +60,7 @@ jobs:
           docker compose logs backend
           exit 1
       - run: ./scripts/smoke-test.sh https://localhost admin@iskola.local 'CiTeszt123!'
+        env:
+          MAILPIT_URL: http://localhost:8025
       - if: failure()
-        run: docker compose logs
+        run: docker compose -f docker-compose.yml -f docker-compose.mailtest.yml logs

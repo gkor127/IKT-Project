@@ -15,11 +15,13 @@ public class BookingsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly BookingService _service;
+    private readonly NotificationService _notify;
 
-    public BookingsController(AppDbContext db, BookingService service)
+    public BookingsController(AppDbContext db, BookingService service, NotificationService notify)
     {
         _db = db;
         _service = service;
+        _notify = notify;
     }
 
     // Aktív foglalások egy időszakra (a naptárnézethez). Alapból a mai naptól 30 nap.
@@ -60,6 +62,7 @@ public class BookingsController : ControllerBase
         if (error is not null)
             return error == BookingService.ConflictMessage ? Conflict(new { message = error }) : BadRequest(new { message = error });
 
+        await _notify.BookingCreatedAsync(booking!);
         return Created($"/api/bookings/{booking!.Id}", new { booking.Id });
     }
 
@@ -75,6 +78,9 @@ public class BookingsController : ControllerBase
 
         booking.Status = BookingStatus.Cancelled;
         await _db.SaveChangesAsync();
+
+        if (booking.UserId != this.CurrentUserId())
+            await _notify.BookingCancelledByAdminAsync(booking);
         return NoContent();
     }
 }

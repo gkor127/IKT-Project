@@ -22,6 +22,7 @@ Ez a mappa a rendszerüzemeltetőknek (hálózatosoknak) szól: mit kaptok a fej
 | 5 | [05-monitorozas.md](05-monitorozas.md) | Uptime Kuma, riasztás, naplók |
 | 6 | [06-biztonsag.md](06-biztonsag.md) | Biztonsági ellenőrzőlista |
 | 7 | [07-hibaelharitas.md](07-hibaelharitas.md) | Ha valami nem működik |
+| 8 | [08-email.md](08-email.md) | E-mail értesítések (SMTP) beállítása |
 | ✓ | [atadasi-checklist.md](atadasi-checklist.md) | Az átadás feltételei, kipipálandó |
 
 ## A rendszer felépítése
@@ -69,6 +70,8 @@ A `.env` fájl a repó gyökerében van, mintája a `.env.example`. **Soha ne ke
 | `ADMIN_EMAIL` | Az első admin e-mail címe | Csak az első indításkor használja a rendszer |
 | `ADMIN_PASSWORD` | Az első admin jelszava | Első belépés után változtassátok meg a felületen (Profil) |
 | `SEED_SAMPLE_DATA` | `true` esetén mintatermek és -eszközök | Csak bemutatóhoz/teszthez, élesen ne |
+| `APP_URL` | A rendszer címe | Az e-mailekben lévő linkhez |
+| `SMTP_*` | E-mail küldés | ld. [08-email.md](08-email.md); ha `SMTP_HOST` üres, nincs küldés |
 
 A backend a `docker-compose.yml`-ben kapja meg ezeket (`DB_CONNECTION` ebből áll össze).
 

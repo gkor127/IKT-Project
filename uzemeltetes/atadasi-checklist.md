@@ -24,6 +24,9 @@ Akkor kész az üzemeltetői rész, ha minden pont ki van pipálva, és van ról
 - [ ] Másolat másik gépen is van
 - [ ] Visszaállítási teszt elvégezve és jegyzőkönyvezve
 
+## E-mail
+- [ ] SMTP beállítva (`08-email.md`), egy tesztfoglalás visszaigazoló levele megérkezett
+
 ## Monitorozás
 - [ ] Uptime Kuma: API, weboldal, adatbázis figyelő zöld
 - [ ] Riasztás megérkezik, ha a backend leáll (kipróbálva)

@@ -22,6 +22,15 @@ builder.Services.AddScoped<BookingService>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<PhotoStorage>();
 
+// E-mail: ha van SMTP_HOST, valódi küldés, különben csak naplózás
+var smtp = SmtpOptions.FromConfig(config);
+builder.Services.AddSingleton(smtp);
+builder.Services.AddSingleton<EmailQueue>();
+if (smtp.Enabled) builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+else builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+builder.Services.AddHostedService<EmailBackgroundService>();
+builder.Services.AddScoped<NotificationService>();
+
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
