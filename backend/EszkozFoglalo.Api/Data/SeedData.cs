@@ -27,9 +27,9 @@ public static class SeedData
             var r205 = new Room { Name = "205 – Számítógépterem", Building = "A épület", Floor = 2, Capacity = 24 };
             db.Rooms.AddRange(r101, r205);
             db.Devices.AddRange(
-                new Device { Name = "Epson projektor #1", Type = "projektor", SerialNumber = "EPS-0001", Room = r101 },
-                new Device { Name = "Dell laptop #1", Type = "laptop", SerialNumber = "DELL-0001", StudentBookable = true },
-                new Device { Name = "Dell laptop #2", Type = "laptop", SerialNumber = "DELL-0002", StudentBookable = true });
+                new Device { Name = "Epson projektor #1", Type = "projektor", SerialNumber = "EPS-0001", Room = r101, QrCode = "minta0000001" },
+                new Device { Name = "Dell laptop #1", Type = "laptop", SerialNumber = "DELL-0001", StudentBookable = true, QrCode = "minta0000002" },
+                new Device { Name = "Dell laptop #2", Type = "laptop", SerialNumber = "DELL-0002", StudentBookable = true, QrCode = "minta0000003" });
         }
 
         db.SaveChanges();

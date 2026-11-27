@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { getUser, logout } from './api.js'
 import Login from './pages/Login.jsx'
 import Devices from './pages/Devices.jsx'
@@ -19,9 +19,26 @@ const OLDALAK = [
   { id: 'profile', cim: 'Profil', komponens: Profile },
 ]
 
+// QR-kód beolvasásából érkező ?hiba=<kód> paraméter. Elmentjük, hogy bejelentkezés után is meglegyen.
+function qrParamOlvasas() {
+  const params = new URLSearchParams(window.location.search)
+  const kod = params.get('hiba')
+  if (kod) {
+    sessionStorage.setItem('qrHiba', kod)
+    window.history.replaceState(null, '', window.location.pathname)
+  }
+  return sessionStorage.getItem('qrHiba')
+}
+
 export default function App() {
   const [user, setUser] = useState(getUser())
-  const [oldal, setOldal] = useState('bookings')
+  const [qrKod, setQrKod] = useState(qrParamOlvasas)
+  const [oldal, setOldal] = useState(qrKod ? 'tickets' : 'bookings')
+
+  const qrFeldolgozva = useCallback(() => {
+    sessionStorage.removeItem('qrHiba')
+    setQrKod(null)
+  }, [])
 
   if (!user) return <Login onLogin={setUser} />
 
@@ -54,7 +71,11 @@ export default function App() {
       </header>
 
       <main>
-        <Aktualis user={user} />
+        <Aktualis
+          user={user}
+          qrKod={oldal === 'tickets' ? qrKod : null}
+          onQrFeldolgozva={qrFeldolgozva}
+        />
       </main>
     </div>
   )

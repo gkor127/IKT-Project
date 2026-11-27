@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, isAdmin } from '../api.js'
 import { DEVICE_STATUS } from '../labels.js'
+import QrLabels from './QrLabels.jsx'
 
 const URES = { name: '', type: 'projektor', serialNumber: '', roomId: '', status: 'Available', studentBookable: false }
 
@@ -11,6 +12,7 @@ export default function Devices({ user }) {
   const [urlap, setUrlap] = useState(URES)
   const [szerkesztettId, setSzerkesztettId] = useState(null)
   const [hiba, setHiba] = useState('')
+  const [qrLista, setQrLista] = useState(null)
   const admin = isAdmin(user)
 
   const betoltes = useCallback(async () => {
@@ -77,9 +79,16 @@ export default function Devices({ user }) {
       d.serialNumber.toLowerCase().includes(keresett),
   )
 
+  if (qrLista) return <QrLabels eszkozok={qrLista} onBack={() => setQrLista(null)} />
+
   return (
     <section>
       <h2>Eszközök</h2>
+      {admin && (
+        <button className="secondary" onClick={() => setQrLista(lista)}>
+          QR-címkék nyomtatása ({lista.length} eszköz)
+        </button>
+      )}
       {hiba && <p className="error">{hiba}</p>}
       <input placeholder="Keresés név, típus vagy sorozatszám szerint…" value={szuro} onChange={(e) => setSzuro(e.target.value)} />
 
@@ -109,6 +118,7 @@ export default function Devices({ user }) {
               {admin && (
                 <td className="actions">
                   <button onClick={() => szerkesztes(d)}>Szerkesztés</button>
+                  <button className="secondary" onClick={() => setQrLista([d])}>QR</button>
                   <button className="danger" onClick={() => torles(d.id)}>Törlés</button>
                 </td>
               )}

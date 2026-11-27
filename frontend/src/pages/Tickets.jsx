@@ -5,7 +5,7 @@ import TicketDetail from './TicketDetail.jsx'
 
 const URES = { deviceId: '', title: '', description: '', priority: 'Medium' }
 
-export default function Tickets({ user }) {
+export default function Tickets({ user, qrKod, onQrFeldolgozva }) {
   const [eszkozok, setEszkozok] = useState([])
   const [jegyek, setJegyek] = useState([])
   const [statuszSzuro, setStatuszSzuro] = useState('')
@@ -13,6 +13,7 @@ export default function Tickets({ user }) {
   const [nyitottId, setNyitottId] = useState(null)
   const [foto, setFoto] = useState(null)
   const [fotoKulcs, setFotoKulcs] = useState(0)
+  const [qrInfo, setQrInfo] = useState('')
   const [hiba, setHiba] = useState('')
   const admin = isAdmin(user)
 
@@ -32,6 +33,18 @@ export default function Tickets({ user }) {
     betoltes()
   }, [betoltes])
 
+  // QR-kód beolvasása után: az eszköz kiválasztása a bejelentő űrlapon
+  useEffect(() => {
+    if (!qrKod) return
+    api(`/devices/by-qr/${encodeURIComponent(qrKod)}`)
+      .then((d) => {
+        setUrlap((u) => ({ ...u, deviceId: String(d.id) }))
+        setQrInfo(`QR-kód beolvasva: ${d.name} (${d.serialNumber}). Írd le, mi a hiba!`)
+      })
+      .catch(() => setHiba('A beolvasott QR-kódhoz nem tartozik eszköz.'))
+      .finally(() => onQrFeldolgozva?.())
+  }, [qrKod, onQrFeldolgozva])
+
   async function bejelentes(e) {
     e.preventDefault()
     setHiba('')
@@ -45,6 +58,7 @@ export default function Tickets({ user }) {
         }
       }
       setUrlap(URES)
+      setQrInfo('')
       setFoto(null)
       setFotoKulcs((k) => k + 1)
       betoltes()
@@ -71,6 +85,7 @@ export default function Tickets({ user }) {
 
       <form onSubmit={bejelentes} className="card">
         <h3>Hiba bejelentése</h3>
+        {qrInfo && <p className="success">{qrInfo}</p>}
         <select value={urlap.deviceId} onChange={(e) => setUrlap({ ...urlap, deviceId: e.target.value })} required>
           <option value="">Melyik eszköz?</option>
           {eszkozok.map((d) => (

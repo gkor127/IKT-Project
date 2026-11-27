@@ -112,3 +112,19 @@ tr.inactive td { color: #9ca3af; }
 .ticket-photo { display: block; max-width: 100%; max-height: 420px; border-radius: 8px; border: 1px solid #e5e7eb; margin: 0.5rem 0; }
 .photo-actions { display: flex; gap: 0.5rem; align-items: center; }
 .file-button { display: inline-block; padding: 0.45rem 0.9rem; border: 1px solid var(--primary); border-radius: 6px; color: var(--primary); cursor: pointer; background: #fff; }
+
+/* QR-címkék */
+.qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.qr-label { background: #fff; border: 1px dashed #9ca3af; border-radius: 8px; padding: 0.6rem; text-align: center; break-inside: avoid; }
+.qr-label img, .qr-placeholder { width: 150px; height: 150px; }
+.qr-name { font-weight: 600; margin-top: 0.25rem; }
+.qr-meta { font-size: 0.75rem; color: #4b5563; }
+.qr-hint { font-size: 0.75rem; margin-top: 0.25rem; }
+
+@media print {
+  header, .no-print { display: none !important; }
+  body, :root { background: #fff; }
+  main { padding: 0; max-width: none; }
+  .qr-grid { grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+  .qr-label { border-color: #000; }
+}

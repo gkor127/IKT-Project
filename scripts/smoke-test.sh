@@ -23,6 +23,8 @@ DEV=$($C -X POST "$BASE/api/devices" "${AUTH[@]}" \
   -d "{\"name\":\"Füstteszt eszköz\",\"type\":\"teszt\",\"serialNumber\":\"$SERIAL\",\"roomId\":null}" \
   | sed -E 's/.*"id":([0-9]+).*/\1/')
 ok "eszköz létrehozva (#$DEV)"
+QR=$($C "$BASE/api/devices/$DEV" "${AUTH[@]}" | sed -E 's/.*"qrCode":"([^"]+)".*/\1/')
+$C "$BASE/api/devices/by-qr/$QR" "${AUTH[@]}" | grep -q "\"id\":$DEV" && ok "eszköz keresése QR-kód alapján"
 
 START=$(date -u -d '+1 day 08:00' +%Y-%m-%dT%H:%M:%SZ)
 END=$(date -u -d '+1 day 10:00' +%Y-%m-%dT%H:%M:%SZ)

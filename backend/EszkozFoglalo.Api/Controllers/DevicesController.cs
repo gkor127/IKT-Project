@@ -1,6 +1,7 @@
 using EszkozFoglalo.Api.Data;
 using EszkozFoglalo.Api.Dtos;
 using EszkozFoglalo.Api.Models;
+using EszkozFoglalo.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,8 +14,15 @@ namespace EszkozFoglalo.Api.Controllers;
 public class DevicesController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly PhotoStorage _photos;
 
-    public DevicesController(AppDbContext db) => _db = db;
+    public DevicesController(AppDbContext db, PhotoStorage photos)
+    {
+        _db = db;
+        _photos = photos;
+    }
+
+    private static string NewQrCode() => Guid.NewGuid().ToString("N")[..12];
 
     private static DeviceDto ToDto(Device d) => new(d.Id, d.Name, d.Type, d.SerialNumber, d.RoomId, d.Room?.Name,
         d.Status.ToString(), d.StudentBookable, d.QrCode);
@@ -52,7 +60,7 @@ public class DevicesController : ControllerBase
         if (req.RoomId is not null && await _db.Rooms.FindAsync(req.RoomId) is null)
             return BadRequest(new { message = "Nincs ilyen terem." });
 
-        var device = new Device { QrCode = Guid.NewGuid().ToString("N")[..12] };
+        var device = new Device { QrCode = NewQrCode() };
         Apply(device, req);
         _db.Devices.Add(device);
         await _db.SaveChangesAsync();
@@ -71,6 +79,7 @@ public class DevicesController : ControllerBase
             return BadRequest(new { message = "Nincs ilyen terem." });
 
         Apply(device, req);
+        device.QrCode ??= NewQrCode();   // régebbi eszközöknek is legyen QR-kódja
         await _db.SaveChangesAsync();
         return NoContent();
     }
@@ -81,8 +90,17 @@ public class DevicesController : ControllerBase
     {
         var device = await _db.Devices.FindAsync(id);
         if (device is null) return NotFound();
+
+        // A hibajegyek az eszközzel együtt törlődnek (cascade), a fotóikat a lemezről is törölni kell
+        var photos = await _db.Tickets
+            .Where(t => t.DeviceId == id && t.PhotoPath != null)
+            .Select(t => t.PhotoPath)
+            .ToListAsync();
+
         _db.Devices.Remove(device);
         await _db.SaveChangesAsync();
+
+        foreach (var p in photos) _photos.Delete(p);
         return NoContent();
     }
 
