@@ -1,4 +1,7 @@
-# IKT-Project – Eszközfoglaló és hibabejelentő rendszer
+# Eszközfoglaló és hibabejelentő rendszer
+
+IKT projekt: iskolai eszközök és termek foglalása, valamint hibajegyek kezelése.
+A részletes leírás a [`docs/projektdokumentacio.txt`](docs/projektdokumentacio.txt) fájlban van.
 
 ## Adatbázis-diagram
 
@@ -86,3 +89,88 @@ erDiagram
 - **Tickets.Status**: Új → Folyamatban → Megoldva / Elutasítva
 - **Tickets.Priority**: Alacsony / Közepes / Magas
 - **Roles**: Diák, Tanár, Admin
+
+## Szerkezet
+
+```
+backend/                 ASP.NET Core 8 Web API (C#)
+  EszkozFoglalo.Api/     API: modellek, controllerek, szolgáltatások
+  EszkozFoglalo.Tests/   xUnit tesztek
+frontend/                React (Vite) felület
+nginx/                   Reverse proxy konfiguráció, HTTPS
+scripts/                 Szerverbeállítás, mentés, visszaállítás
+docs/                    Projektdokumentáció
+docker-compose.yml       A teljes rendszer egy paranccsal
+```
+
+## Indítás (szerveren, Dockerrel)
+
+```bash
+cp .env.example .env          # majd írd át az értékeket!
+cd nginx/certs && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout server.key -out server.crt -subj "/CN=foglalo.iskola.local" && cd ../..
+docker compose up -d --build
+```
+
+- Weboldal: `https://<szerver-ip>`
+- API dokumentáció (Swagger): `https://<szerver-ip>/api/swagger`
+- Állapot: `https://<szerver-ip>/api/health`
+- Monitorozás (Uptime Kuma): `http://127.0.0.1:3001` a szerverről (vagy SSH tunnellel)
+
+Első bejelentkezés: a `.env`-ben megadott `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+## Fejlesztés helyben
+
+Backend (kell hozzá egy futó PostgreSQL):
+
+```bash
+cd backend/EszkozFoglalo.Api
+export DB_CONNECTION="Host=localhost;Database=eszkozfoglalo;Username=postgres;Password=postgres"
+export JWT_SECRET="fejlesztoi-titok-legalabb-32-karakter-hosszu"
+dotnet run --urls http://localhost:8080
+```
+
+Gyors adatbázis fejlesztéshez:
+`docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=eszkozfoglalo postgres:16-alpine`
+
+Frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, az /api kéréseket a 8080-as portra küldi
+```
+
+Tesztek:
+
+```bash
+cd backend && dotnet test
+```
+
+## Mentés és visszaállítás
+
+```bash
+./scripts/backup.sh                                   # kézi mentés
+./scripts/restore.sh /var/backups/eszkozfoglalo/<fájl>.sql.gz
+```
+
+Napi automatikus mentés cronból: ld. a `scripts/backup.sh` elejét.
+
+## Kész funkciók
+
+- Bejelentkezés JWT-vel, szerepkörök (Diák / Tanár / Admin)
+- Eszközök listázása, admin: hozzáadás, törlés
+- Foglalás ütközésvizsgálattal, lemondás
+- Hibajegy bejelentése, admin: státuszváltás (Új → Folyamatban → Megoldva/Elutasítva)
+- `/api/health` a monitorozáshoz
+- Docker Compose, nginx HTTPS-sel, mentési szkriptek
+
+## Következő lépések (TODO)
+
+- [ ] Fejlesztők: EF migrációk az `EnsureCreated` helyett
+- [ ] Fejlesztők: naptárnézet (FullCalendar), eszköz szerkesztése, felhasználókezelő oldal
+- [ ] Fejlesztők: e-mail értesítések, statisztika
+- [ ] Üzemeltetők: szerver telepítése (`scripts/server-setup.sh`), SSH kulcsos belépés
+- [ ] Üzemeltetők: cron a mentéshez, visszaállítási teszt dokumentálása
+- [ ] Üzemeltetők: Uptime Kuma figyelő a `/api/health` végpontra
+- [ ] Közös: GitHub Actions CI (build + teszt)

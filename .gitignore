@@ -1,0 +1,21 @@
+# Titkok
+.env
+nginx/certs/*.crt
+nginx/certs/*.key
+nginx/certs/*.pem
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Node
+node_modules/
+dist/
+
+# Egyéb
+.DS_Store
+.idea/
+.vscode/
+*.log

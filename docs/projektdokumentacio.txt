@@ -1,0 +1,163 @@
+Eszközfoglaló és hibabejelentő rendszer – projektdokumentáció
+
+Nov 27, 2026
+
+1. A projekt lényege
+
+Probléma: az iskolában/kollégiumban a projektorok, laptopok és termek foglalása, valamint a hibás eszközök bejelentése szétszórtan zajlik (papír, e-mail, szóban). Emiatt gyakori az ütközés, elvesznek a hibabejelentések, és senki nem látja, mi a helyzet.
+
+Megoldás: egy webes rendszer, amelyben
+
+- az eszközöket és termeket naptárban lehet foglalni,
+- a hibákat jegyként lehet bejelenteni és követni,
+- a rendszergazda egy helyen kezeli az egészet,
+- és mindez egy biztonságosan üzemeltetett, mentett Linux szerveren fut.
+
+Cél: működő, bemutatható rendszer, amely a fejlesztési és az üzemeltetési tudást is megmutatja.
+
+2. Felhasználók és szerepkörök
+
+| Szerepkör | Mit tehet |
+| Diák | eszközt foglal (ha engedélyezett), hibát jelent be, látja a saját foglalásait és jegyeit |
+| Tanár | eszközt és termet foglal, hibát jelent be |
+| Rendszergazda (admin) | eszközöket és felhasználókat kezel, jegyeket intéz, foglalásokat felülír, statisztikát néz |
+
+3. Funkciók (MVP – ennek mindenképp kell működnie)
+
+- Bejelentkezés, szerepkör szerinti jogosultságok
+- Eszköz- és teremlista (név, típus, hely, állapot)
+- Foglalás naptárnézetben, ütközésvizsgálattal
+- Foglalás lemondása, saját foglalások listája
+- Hibajegy: eszköz, leírás, prioritás, opcionálisan fotó
+- Jegystátusz: Új → Folyamatban → Megoldva / Elutasítva
+- Admin felület: eszközök, felhasználók, jegyek kezelése
+
+Bővítések (ha marad idő):
+
+- E-mail értesítés foglaláskor és státuszváltozáskor
+- Statisztika: legtöbbet foglalt és legtöbbet hibás eszközök
+- LDAP/Active Directory-s bejelentkezés
+- QR-kód az eszközökön: beolvasva azonnal hibajegyet lehet nyitni
+
+4. Architektúra röviden
+
+- Kliens: böngésző → Frontend (React vagy Vue)
+- Nginx reverse proxy: HTTPS, a / útvonalat a frontendhez, az /api útvonalat a backendhez irányítja
+- Backend: ASP.NET Core Web API (C#), JWT autentikáció
+- Adatbázis: PostgreSQL (vagy MySQL), Entity Framework Core
+- Minden konténerben fut: Docker Compose egy Linux szerveren / VM-en
+- Mentés: napi adatbázis-dump egy külön mappába vagy gépre
+- Monitorozás: Uptime Kuma (vagy Prometheus + Grafana)
+
+5. A szoftverfejlesztők feladatai
+
+Backend (C#)
+
+- Adatmodell: User, Role, Device, Room, Booking, Ticket, TicketComment
+- Entity Framework migrációk
+- REST API végpontok (lásd a 7. pontot)
+- JWT-alapú bejelentkezés, jelszóhash (pl. BCrypt)
+- Szerepkör-alapú jogosultságellenőrzés minden végponton
+- Üzleti logika: foglalási ütközés kizárása, státuszváltások szabályai
+- Validáció és egységes hibaüzenetek
+- Unit tesztek (xUnit) legalább az ütközésvizsgálatra és a jogosultságokra
+- Swagger/OpenAPI dokumentáció az API-hoz
+
+Frontend (JS)
+
+- Bejelentkező oldal
+- Eszközlista szűréssel
+- Naptáras foglalási felület (pl. FullCalendar)
+- Hibabejelentő űrlap, saját jegyek listája
+- Admin oldalak: eszköz-, felhasználó- és jegykezelés
+- Reszponzív, mobilon is használható felület
+
+Közös fejlesztői feladatok
+
+- Dockerfile a backendhez és a frontendhez (az üzemeltetőkkel közösen)
+- Konfiguráció környezeti változókból (DB-kapcsolat, JWT-kulcs) – soha ne kerüljön jelszó a kódba
+- Git: main + feature ágak, pull requestek egymás közti review-val
+
+6. A rendszerüzemeltetők feladatai
+
+Szerver és alapok
+
+- Linux szerver/VM telepítése (pl. Ubuntu Server vagy Debian)
+- Felhasználók, sudo, SSH kulcsos belépés, jelszavas SSH tiltása
+- Tűzfal (ufw): csak a 22-es, 80-as és 443-as port legyen nyitva
+- fail2ban a brute force ellen
+- Automatikus biztonsági frissítések
+
+Konténerek és telepítés
+
+- Docker és Docker Compose telepítése
+- docker-compose.yml: frontend, backend, adatbázis, nginx
+- Perzisztens volume az adatbázisnak
+- .env fájl a titkokhoz (nem kerül Gitbe)
+- Telepítési szkript vagy CI/CD (GitHub Actions: build → deploy)
+
+Hálózat és biztonság
+
+- Nginx reverse proxy beállítása
+- HTTPS: Let's Encrypt, vagy belső hálón saját CA/self-signed tanúsítvány
+- Belső DNS-név vagy hosts-bejegyzés (pl. foglalo.iskola.local)
+- Az adatbázis ne legyen kívülről elérhető
+
+Mentés és visszaállítás
+
+- Napi pg_dump cronból, 7–14 napos megőrzéssel
+- Mentés másolása másik gépre vagy tárhelyre
+- Visszaállítási teszt dokumentálva – mentés csak akkor ér valamit, ha vissza is lehet állítani
+
+Monitorozás és naplózás
+
+- Uptime Kuma: riasztás, ha leáll a weboldal vagy az API
+- Konténerlogok kezelése (log rotation)
+- Opcionálisan Grafana dashboard (CPU, RAM, lemez)
+
+Opcionális
+
+- LDAP / Samba AD szerver a központi bejelentkezéshez
+- Ansible playbook a szerver automatikus felhúzásához
+
+7. Közös felület: amiben a két csapatnak egyeznie kell
+
+API-végpontok (tervezet)
+
+| Metódus | Útvonal | Leírás | Jogosultság |
+| POST | /api/auth/login | bejelentkezés, JWT-t ad vissza | mindenki |
+| GET | /api/devices | eszközlista | bejelentkezett |
+| POST | /api/devices | új eszköz | admin |
+| GET | /api/bookings?from=&to= | foglalások időszakra | bejelentkezett |
+| POST | /api/bookings | új foglalás (ütközésvizsgálattal) | bejelentkezett |
+| DELETE | /api/bookings/{id} | lemondás | tulajdonos / admin |
+| GET | /api/tickets | jegyek (adminnak mind, másnak a saját) | bejelentkezett |
+| POST | /api/tickets | új hibajegy | bejelentkezett |
+| PATCH | /api/tickets/{id}/status | státuszváltás | admin |
+| GET | /api/health | állapotellenőrzés a monitorozáshoz | mindenki |
+
+Megegyezni való dolgok
+
+- Portok és konténernevek a docker-compose.yml-ben
+- Környezeti változók neve (DB_CONNECTION, JWT_SECRET stb.)
+- Hová írja a backend a logjait (stdout)
+- A /api/health végpont – ezt figyeli a monitorozás
+- Hol tárolódnak a feltöltött fotók (külön volume)
+
+10. Bemutató forgatókönyve
+
+1. Bejelentkezés tanárként → eszköz foglalása
+2. Ütköző foglalás próbája → a rendszer elutasítja
+3. Hibajegy bejelentése diákként
+4. Admin: jegy státuszának állítása
+5. Üzemeltetés: a backend konténer leállítása → riasztás a monitorozásban
+6. Az adatbázis „elrontása” → visszaállítás mentésből → minden adat megvan
+
+11. Leadandó dokumentumok
+
+- Ez a projektleírás
+- API-dokumentáció (Swagger)
+- Telepítési és üzemeltetési útmutató (README)
+- Mentési és visszaállítási eljárás
+- Rövid felhasználói kézikönyv (képernyőképekkel)
+- Tesztelési jegyzőkönyv
