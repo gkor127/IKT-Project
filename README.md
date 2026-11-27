@@ -3,6 +3,8 @@
 IKT projekt: iskolai eszközök és termek foglalása, valamint hibajegyek kezelése.
 A részletes leírás a [`docs/projektdokumentacio.txt`](docs/projektdokumentacio.txt) fájlban van.
 
+**Üzemeltetőknek (hálózatosoknak):** a teljes telepítési, mentési és monitorozási útmutató az [`uzemeltetes/`](uzemeltetes/README.md) mappában van.
+
 ## Adatbázis-diagram
 
 - Szerkeszthető draw.io forrás: [docs/db-diagram.drawio](docs/db-diagram.drawio) (app.diagrams.net → Fájl → Megnyitás)
@@ -98,7 +100,9 @@ backend/                 ASP.NET Core 8 Web API (C#)
   EszkozFoglalo.Tests/   xUnit tesztek
 frontend/                React (Vite) felület
 nginx/                   Reverse proxy konfiguráció, HTTPS
-scripts/                 Szerverbeállítás, mentés, visszaállítás
+scripts/                 Szerverbeállítás, mentés, visszaállítás, füstteszt
+uzemeltetes/             Üzemeltetői dokumentáció
+.github/workflows/       CI (build, teszt, e2e) és EF migráció generálás
 docs/                    Projektdokumentáció
 docker-compose.yml       A teljes rendszer egy paranccsal
 ```
@@ -158,19 +162,27 @@ Napi automatikus mentés cronból: ld. a `scripts/backup.sh` elejét.
 
 ## Kész funkciók
 
-- Bejelentkezés JWT-vel, szerepkörök (Diák / Tanár / Admin)
-- Eszközök listázása, admin: hozzáadás, törlés
-- Foglalás ütközésvizsgálattal, lemondás
-- Hibajegy bejelentése, admin: státuszváltás (Új → Folyamatban → Megoldva/Elutasítva)
-- `/api/health` a monitorozáshoz
-- Docker Compose, nginx HTTPS-sel, mentési szkriptek
+- Bejelentkezés JWT-vel, szerepkörök (Diák / Tanár / Admin), saját jelszó módosítása
+- Termek és eszközök kezelése (admin), sorozatszám, állapot, QR-kód azonosító
+- Foglalás eszközre vagy teremre, ütközésvizsgálattal; naptár- és listanézet; lemondás
+- Hibajegyek: cím, prioritás, felelős, megjegyzések, státuszváltás (Új → Folyamatban → Megoldva/Elutasítva)
+- Felhasználókezelés (admin): létrehozás, szerepkör, letiltás, jelszó-visszaállítás
+- Statisztika (admin): legtöbbet foglalt / leggyakrabban hibás eszközök, nyitott jegyek, átlagos megoldási idő
+- EF Core migrációk, `/api/health`, Swagger
+- Docker Compose, nginx HTTPS-sel, mentési szkriptek, füstteszt
+- CI: build, unit tesztek, és a teljes rendszer füsttesztje minden pushra
+
+## Adatbázis-migráció (fejlesztőknek)
+
+Ha módosul a modell (`Models/Entities.cs`), új migráció kell:
+
+- Helyben: `cd backend/EszkozFoglalo.Api && dotnet ef migrations add <Nev> --output-dir Data/Migrations`
+- Vagy GitHubon: Actions → „EF migráció” → Run workflow → név. Az eredmény a `migration/<Nev>` ágra kerül, azt kell beolvasztani.
 
 ## Következő lépések (TODO)
 
-- [ ] Fejlesztők: EF migrációk az `EnsureCreated` helyett
-- [ ] Fejlesztők: naptárnézet (FullCalendar), eszköz szerkesztése, felhasználókezelő oldal
-- [ ] Fejlesztők: e-mail értesítések, statisztika
-- [ ] Üzemeltetők: szerver telepítése (`scripts/server-setup.sh`), SSH kulcsos belépés
-- [ ] Üzemeltetők: cron a mentéshez, visszaállítási teszt dokumentálása
-- [ ] Üzemeltetők: Uptime Kuma figyelő a `/api/health` végpontra
-- [ ] Közös: GitHub Actions CI (build + teszt)
+- [ ] Fejlesztők: e-mail értesítések (foglalás, jegy státuszváltás)
+- [ ] Fejlesztők: fotó feltöltése hibajegyhez (`PhotoPath` már van a modellben)
+- [ ] Fejlesztők: QR-kód nyomtatása eszközönként, beolvasva hibajegy nyitása
+- [ ] Fejlesztők: LDAP/AD bejelentkezés (az üzemeltetőkkel közösen)
+- [ ] Üzemeltetők: ld. [`uzemeltetes/atadasi-checklist.md`](uzemeltetes/atadasi-checklist.md)
