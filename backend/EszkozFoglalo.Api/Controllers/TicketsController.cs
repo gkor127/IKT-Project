@@ -18,21 +18,40 @@ public class TicketsController : ControllerBase
 
     // Admin minden jegyet lát, más csak a sajátját
     [HttpGet]
-    public async Task<IEnumerable<TicketDto>> GetAll([FromQuery] TicketStatus? status)
+    public async Task<IEnumerable<TicketDto>> GetAll([FromQuery] TicketStatus? status, [FromQuery] int? deviceId)
     {
-        var query = _db.Tickets.Include(t => t.Device).Include(t => t.Reporter).AsQueryable();
+        var query = _db.Tickets.Include(t => t.Device).Include(t => t.Reporter).Include(t => t.Assignee).AsQueryable();
 
-        if (this.CurrentRole() != Role.Admin)
+        if (!this.IsAdmin())
         {
             var userId = this.CurrentUserId();
             query = query.Where(t => t.ReporterId == userId);
         }
         if (status is not null) query = query.Where(t => t.Status == status);
+        if (deviceId is not null) query = query.Where(t => t.DeviceId == deviceId);
 
         return await query.OrderByDescending(t => t.CreatedAt)
-            .Select(t => new TicketDto(t.Id, t.DeviceId, t.Device!.Name, t.Reporter!.Name, t.Description,
-                t.Priority.ToString(), t.Status.ToString(), t.CreatedAt))
+            .Select(t => new TicketDto(t.Id, t.DeviceId, t.Device!.Name, t.Title, t.Reporter!.FullName,
+                t.Assignee == null ? null : t.Assignee.FullName,
+                t.Priority.ToString(), t.Status.ToString(), t.CreatedAt, t.ResolvedAt))
             .ToListAsync();
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<TicketDetailDto>> Get(int id)
+    {
+        var t = await _db.Tickets
+            .Include(x => x.Device).Include(x => x.Reporter).Include(x => x.Assignee)
+            .Include(x => x.Comments).ThenInclude(c => c.User)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (t is null) return NotFound();
+        if (!this.IsAdmin() && t.ReporterId != this.CurrentUserId()) return Forbid();
+
+        return new TicketDetailDto(t.Id, t.DeviceId, t.Device!.Name, t.Title, t.Description,
+            t.ReporterId, t.Reporter!.FullName, t.AssigneeId, t.Assignee?.FullName,
+            t.Priority.ToString(), t.Status.ToString(), t.CreatedAt, t.ResolvedAt,
+            t.Comments.OrderBy(c => c.CreatedAt)
+                .Select(c => new CommentDto(c.Id, c.User!.FullName, c.Content, c.CreatedAt)).ToList());
     }
 
     [HttpPost]
@@ -45,6 +64,7 @@ public class TicketsController : ControllerBase
         {
             DeviceId = req.DeviceId,
             ReporterId = this.CurrentUserId(),
+            Title = req.Title,
             Description = req.Description,
             Priority = req.Priority
         };
@@ -55,7 +75,7 @@ public class TicketsController : ControllerBase
 
     // Státuszváltás: Új -> Folyamatban -> Megoldva / Elutasítva
     [HttpPatch("{id:int}/status")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = RoleNames.Admin)]
     public async Task<IActionResult> ChangeStatus(int id, TicketStatusRequest req)
     {
         var ticket = await _db.Tickets.FindAsync(id);
@@ -65,11 +85,50 @@ public class TicketsController : ControllerBase
             return BadRequest(new { message = $"Nem lehet {ticket.Status} állapotból {req.Status} állapotba váltani." });
 
         ticket.Status = req.Status;
+        if (req.Status is TicketStatus.Resolved or TicketStatus.Rejected)
+            ticket.ResolvedAt = DateTime.UtcNow;
+
+        // Ha még nincs felelőse, aki elkezdte intézni, az lesz
+        if (req.Status == TicketStatus.InProgress && ticket.AssigneeId is null)
+            ticket.AssigneeId = this.CurrentUserId();
+
         if (!string.IsNullOrWhiteSpace(req.Comment))
-            _db.TicketComments.Add(new TicketComment { TicketId = id, AuthorId = this.CurrentUserId(), Text = req.Comment });
+            _db.TicketComments.Add(new TicketComment { TicketId = id, UserId = this.CurrentUserId(), Content = req.Comment });
 
         await _db.SaveChangesAsync();
         return NoContent();
+    }
+
+    [HttpPatch("{id:int}/assign")]
+    [Authorize(Roles = RoleNames.Admin)]
+    public async Task<IActionResult> Assign(int id, TicketAssignRequest req)
+    {
+        var ticket = await _db.Tickets.FindAsync(id);
+        if (ticket is null) return NotFound();
+
+        if (req.AssigneeId is not null)
+        {
+            var isAdmin = await _db.Users.AnyAsync(u => u.Id == req.AssigneeId && u.Role!.Name == RoleNames.Admin);
+            if (!isAdmin) return BadRequest(new { message = "Jegyet csak adminhoz lehet rendelni." });
+        }
+
+        ticket.AssigneeId = req.AssigneeId;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    // Megjegyzést a bejelentő és az admin írhat
+    [HttpPost("{id:int}/comments")]
+    public async Task<IActionResult> AddComment(int id, CommentRequest req)
+    {
+        var ticket = await _db.Tickets.FindAsync(id);
+        if (ticket is null) return NotFound();
+        if (!this.IsAdmin() && ticket.ReporterId != this.CurrentUserId()) return Forbid();
+
+        var comment = new TicketComment { TicketId = id, UserId = this.CurrentUserId(), Content = req.Content };
+        _db.TicketComments.Add(comment);
+        await _db.SaveChangesAsync();
+        return Created($"/api/tickets/{id}", new { comment.Id });
     }
 
     public static bool IsValidTransition(TicketStatus from, TicketStatus to) => (from, to) switch

@@ -59,12 +59,14 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
-// Adatbázis létrehozása és kezdő adatok.
-// TODO: később EF migrációkra cserélni (dotnet ef migrations add Init)
+// Adatbázis-séma frissítése (EF migrációk) és kezdő adatok
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    db.Database.EnsureCreated();
+    if (db.Database.GetMigrations().Any())
+        db.Database.Migrate();
+    else
+        db.Database.EnsureCreated();
     SeedData.Run(db, config);
 }
 

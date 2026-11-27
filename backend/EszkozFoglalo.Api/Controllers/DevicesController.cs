@@ -16,61 +16,83 @@ public class DevicesController : ControllerBase
 
     public DevicesController(AppDbContext db) => _db = db;
 
+    private static DeviceDto ToDto(Device d) => new(d.Id, d.Name, d.Type, d.SerialNumber, d.RoomId, d.Room?.Name,
+        d.Status.ToString(), d.StudentBookable, d.QrCode);
+
     [HttpGet]
-    public async Task<IEnumerable<Device>> GetAll([FromQuery] string? type)
+    public async Task<IEnumerable<DeviceDto>> GetAll([FromQuery] string? type, [FromQuery] DeviceStatus? status)
     {
-        var query = _db.Devices.AsQueryable();
-        if (!string.IsNullOrWhiteSpace(type))
-            query = query.Where(d => d.Type == type);
-        return await query.OrderBy(d => d.Name).ToListAsync();
+        var query = _db.Devices.Include(d => d.Room).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(type)) query = query.Where(d => d.Type == type);
+        if (status is not null) query = query.Where(d => d.Status == status);
+        return (await query.OrderBy(d => d.Name).ToListAsync()).Select(ToDto);
     }
 
     [HttpGet("{id:int}")]
-    public async Task<ActionResult<Device>> Get(int id)
-        => await _db.Devices.FindAsync(id) is { } d ? d : NotFound();
+    public async Task<ActionResult<DeviceDto>> Get(int id)
+    {
+        var device = await _db.Devices.Include(d => d.Room).FirstOrDefaultAsync(d => d.Id == id);
+        return device is null ? NotFound() : ToDto(device);
+    }
+
+    // QR-kódból (pl. az eszközre ragasztott matricáról) keresés
+    [HttpGet("by-qr/{code}")]
+    public async Task<ActionResult<DeviceDto>> GetByQr(string code)
+    {
+        var device = await _db.Devices.Include(d => d.Room).FirstOrDefaultAsync(d => d.QrCode == code);
+        return device is null ? NotFound() : ToDto(device);
+    }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<Device>> Create(DeviceRequest req)
+    [Authorize(Roles = RoleNames.Admin)]
+    public async Task<ActionResult<DeviceDto>> Create(DeviceRequest req)
     {
-        var device = new Device
-        {
-            Name = req.Name,
-            Type = req.Type,
-            Location = req.Location,
-            IsAvailable = req.IsAvailable,
-            StudentsCanBook = req.StudentsCanBook
-        };
+        if (await _db.Devices.AnyAsync(d => d.SerialNumber == req.SerialNumber))
+            return Conflict(new { message = "Ezzel a sorozatszámmal már van eszköz." });
+        if (req.RoomId is not null && await _db.Rooms.FindAsync(req.RoomId) is null)
+            return BadRequest(new { message = "Nincs ilyen terem." });
+
+        var device = new Device { QrCode = Guid.NewGuid().ToString("N")[..12] };
+        Apply(device, req);
         _db.Devices.Add(device);
         await _db.SaveChangesAsync();
-        return CreatedAtAction(nameof(Get), new { id = device.Id }, device);
+        return CreatedAtAction(nameof(Get), new { id = device.Id }, ToDto(device));
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = RoleNames.Admin)]
     public async Task<IActionResult> Update(int id, DeviceRequest req)
     {
         var device = await _db.Devices.FindAsync(id);
         if (device is null) return NotFound();
+        if (await _db.Devices.AnyAsync(d => d.SerialNumber == req.SerialNumber && d.Id != id))
+            return Conflict(new { message = "Ezzel a sorozatszámmal már van eszköz." });
+        if (req.RoomId is not null && await _db.Rooms.FindAsync(req.RoomId) is null)
+            return BadRequest(new { message = "Nincs ilyen terem." });
 
-        device.Name = req.Name;
-        device.Type = req.Type;
-        device.Location = req.Location;
-        device.IsAvailable = req.IsAvailable;
-        device.StudentsCanBook = req.StudentsCanBook;
+        Apply(device, req);
         await _db.SaveChangesAsync();
         return NoContent();
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = RoleNames.Admin)]
     public async Task<IActionResult> Delete(int id)
     {
         var device = await _db.Devices.FindAsync(id);
         if (device is null) return NotFound();
-
         _db.Devices.Remove(device);
         await _db.SaveChangesAsync();
         return NoContent();
+    }
+
+    private static void Apply(Device d, DeviceRequest req)
+    {
+        d.Name = req.Name;
+        d.Type = req.Type;
+        d.SerialNumber = req.SerialNumber;
+        d.RoomId = req.RoomId;
+        d.Status = req.Status;
+        d.StudentBookable = req.StudentBookable;
     }
 }

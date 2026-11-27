@@ -7,6 +7,8 @@ namespace EszkozFoglalo.Api.Services;
 // A foglalás üzleti logikája külön osztályban van, így könnyen tesztelhető.
 public class BookingService
 {
+    public const string ConflictMessage = "Erre az időszakra már van foglalás.";
+
     private readonly AppDbContext _db;
 
     public BookingService(AppDbContext db) => _db = db;
@@ -16,36 +18,56 @@ public class BookingService
     public static bool Overlaps(DateTime aStart, DateTime aEnd, DateTime bStart, DateTime bEnd)
         => aStart < bEnd && bStart < aEnd;
 
-    public async Task<(Booking? booking, string? error)> CreateAsync(int userId, Role role, int deviceId,
-        DateTime start, DateTime end, string? note)
+    public async Task<(Booking? booking, string? error)> CreateAsync(int userId, string role,
+        int? deviceId, int? roomId, DateTime start, DateTime end, string? note)
     {
+        if ((deviceId is null) == (roomId is null))
+            return (null, "Pontosan egy eszközt vagy egy termet kell választani.");
+
         if (end <= start)
             return (null, "A foglalás vége nem lehet korábban, mint a kezdete.");
 
         if (start < DateTime.UtcNow.AddMinutes(-5))
             return (null, "Múltbeli időpontra nem lehet foglalni.");
 
-        var device = await _db.Devices.FindAsync(deviceId);
-        if (device is null)
-            return (null, "Nincs ilyen eszköz.");
+        if ((end - start).TotalHours > 24 * 14)
+            return (null, "Egy foglalás legfeljebb 14 napos lehet.");
 
-        if (!device.IsAvailable)
-            return (null, "Az eszköz jelenleg nem foglalható (pl. javítás alatt van).");
-
-        if (role == Role.Student && !device.StudentsCanBook)
-            return (null, "Ezt az eszközt diák nem foglalhatja.");
+        if (deviceId is not null)
+        {
+            var device = await _db.Devices.FindAsync(deviceId);
+            if (device is null)
+                return (null, "Nincs ilyen eszköz.");
+            if (device.Status != DeviceStatus.Available)
+                return (null, "Az eszköz jelenleg nem foglalható (javítás alatt vagy kivezetve).");
+            if (role == RoleNames.Student && !device.StudentBookable)
+                return (null, "Ezt az eszközt diák nem foglalhatja.");
+        }
+        else
+        {
+            var room = await _db.Rooms.FindAsync(roomId);
+            if (room is null)
+                return (null, "Nincs ilyen terem.");
+            if (!room.IsBookable)
+                return (null, "Ez a terem nem foglalható.");
+            if (role == RoleNames.Student)
+                return (null, "Termet diák nem foglalhat.");
+        }
 
         var conflict = await _db.Bookings.AnyAsync(b =>
-            b.DeviceId == deviceId && b.Start < end && start < b.End);
+            b.Status == BookingStatus.Active &&
+            b.DeviceId == deviceId && b.RoomId == roomId &&
+            b.StartTime < end && start < b.EndTime);
         if (conflict)
-            return (null, "Erre az időszakra már van foglalás.");
+            return (null, ConflictMessage);
 
         var booking = new Booking
         {
-            DeviceId = deviceId,
             UserId = userId,
-            Start = start,
-            End = end,
+            DeviceId = deviceId,
+            RoomId = roomId,
+            StartTime = start,
+            EndTime = end,
             Note = note
         };
         _db.Bookings.Add(booking);

@@ -10,6 +10,9 @@ public static class ControllerExtensions
     public static int CurrentUserId(this ControllerBase c)
         => int.Parse(c.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    public static Role CurrentRole(this ControllerBase c)
-        => Enum.Parse<Role>(c.User.FindFirstValue(ClaimTypes.Role)!);
+    public static string CurrentRole(this ControllerBase c)
+        => c.User.FindFirstValue(ClaimTypes.Role)!;
+
+    public static bool IsAdmin(this ControllerBase c)
+        => c.CurrentRole() == RoleNames.Admin;
 }

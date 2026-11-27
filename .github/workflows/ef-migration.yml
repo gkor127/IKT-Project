@@ -1,0 +1,30 @@
+# Kézzel indítható: új EF migrációt generál, és artifactként letölthetővé teszi.
+# Actions fül -> "EF migráció" -> Run workflow -> név megadása
+name: EF migráció
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: 'A migráció neve (pl. AddRooms)'
+        required: true
+
+jobs:
+  migration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet tool install --global dotnet-ef --version 8.0.11
+      - name: Migráció generálása
+        working-directory: backend/EszkozFoglalo.Api
+        env:
+          DB_CONNECTION: "Host=localhost;Database=x;Username=x;Password=x"
+          JWT_SECRET: "csak-a-migracio-generalasahoz-kell-32-karakter"
+        run: dotnet ef migrations add "${{ inputs.name }}" --output-dir Data/Migrations
+      - uses: actions/upload-artifact@v4
+        with:
+          name: migration
+          path: backend/EszkozFoglalo.Api/Data/Migrations/
