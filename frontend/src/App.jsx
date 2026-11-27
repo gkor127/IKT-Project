@@ -7,6 +7,7 @@ import Bookings from './pages/Bookings.jsx'
 import Tickets from './pages/Tickets.jsx'
 import Users from './pages/Users.jsx'
 import Profile from './pages/Profile.jsx'
+import Stats from './pages/Stats.jsx'
 
 const OLDALAK = [
   { id: 'bookings', cim: 'Foglalások', komponens: Bookings },
@@ -14,6 +15,7 @@ const OLDALAK = [
   { id: 'rooms', cim: 'Termek', komponens: Rooms },
   { id: 'tickets', cim: 'Hibajegyek', komponens: Tickets },
   { id: 'users', cim: 'Felhasználók', komponens: Users, csakAdmin: true },
+  { id: 'stats', cim: 'Statisztika', komponens: Stats, csakAdmin: true },
   { id: 'profile', cim: 'Profil', komponens: Profile },
 ]
 

@@ -40,6 +40,8 @@ $C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"InPro
 $C -X PATCH "$BASE/api/tickets/$TICKET/status" "${AUTH[@]}" -d '{"status":"Resolved","comment":"kész"}' > /dev/null
 ok "hibajegy: Új -> Folyamatban -> Megoldva"
 
+$C "$BASE/api/stats" "${AUTH[@]}" | grep -q '"openTickets"' && ok "statisztika"
+
 UEMAIL="smoke$(date +%s)@teszt.local"
 UID_=$($C -X POST "$BASE/api/users" "${AUTH[@]}" \
   -d "{\"email\":\"$UEMAIL\",\"fullName\":\"Teszt Diák\",\"password\":\"Diak12345\",\"role\":\"Diák\"}" \

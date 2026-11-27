@@ -90,3 +90,20 @@ select.narrow { max-width: 240px; }
 .badge.UnderRepair { background: #fef3c7; }
 .badge.Retired { background: #e5e7eb; }
 tr.inactive td { color: #9ca3af; }
+
+/* Naptár */
+.calendar { padding: 0.75rem; }
+.fc .ev-device { background: var(--primary); border-color: var(--primary); }
+.fc .ev-room { background: #7c3aed; border-color: #7c3aed; }
+.toggle { margin: 0.75rem 0; }
+
+/* Statisztika */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; margin: 1rem 0; }
+.tile { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 0.9rem; }
+.tile-value { font-size: 1.6rem; font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0.75rem; }
+.grid2 .card { max-width: none; margin: 0; }
+.bar-row { display: grid; grid-template-columns: 40% 1fr auto; align-items: center; gap: 0.5rem; margin: 0.35rem 0; font-size: 0.9rem; }
+.bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { display: block; height: 14px; background: var(--primary); border-radius: 4px; min-width: 2px; }
+.bar-value { font-variant-numeric: tabular-nums; }

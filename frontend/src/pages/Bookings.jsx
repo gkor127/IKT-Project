@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, isAdmin } from '../api.js'
 import { formatDate } from '../labels.js'
+import BookingCalendar from './BookingCalendar.jsx'
 
 const URES = { tipus: 'device', targetId: '', start: '', end: '', note: '' }
+
+// Date -> "YYYY-MM-DDTHH:mm" (helyi idő) a datetime-local mezőhöz
+function helyiIdo(d) {
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+}
 
 export default function Bookings({ user }) {
   const [eszkozok, setEszkozok] = useState([])
@@ -12,11 +19,14 @@ export default function Bookings({ user }) {
   const [urlap, setUrlap] = useState(URES)
   const [hiba, setHiba] = useState('')
   const [siker, setSiker] = useState('')
+  const [nezet, setNezet] = useState('naptar')
+  const [frissites, setFrissites] = useState(0)
   const diak = user.role === 'Diák'
 
   const betoltes = useCallback(async () => {
     try {
       setFoglalasok(await api(`/bookings?mine=${csakSajat}`))
+      setFrissites((n) => n + 1)
     } catch (err) {
       setHiba(err.message)
     }
@@ -70,6 +80,11 @@ export default function Bookings({ user }) {
   }
 
   const celpontok = urlap.tipus === 'device' ? eszkozok : termek
+  const szuro = urlap.targetId
+    ? urlap.tipus === 'device'
+      ? { deviceId: urlap.targetId }
+      : { roomId: urlap.targetId }
+    : null
 
   return (
     <section>
@@ -111,39 +126,67 @@ export default function Bookings({ user }) {
         <button type="submit">Foglalás</button>
       </form>
 
-      <label className="inline">
-        <input type="checkbox" checked={csakSajat} onChange={(e) => setCsakSajat(e.target.checked)} />
-        Csak a saját foglalásaim
-      </label>
+      <div className="toggle">
+        <button className={nezet === 'naptar' ? '' : 'secondary'} onClick={() => setNezet('naptar')}>
+          Naptár
+        </button>
+        <button className={nezet === 'lista' ? '' : 'secondary'} onClick={() => setNezet('lista')}>
+          Lista
+        </button>
+      </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Mit</th>
-            <th>Kezdés</th>
-            <th>Vége</th>
-            <th>Foglaló</th>
-            <th>Megjegyzés</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {foglalasok.map((b) => (
-            <tr key={b.id}>
-              <td>{b.targetName}</td>
-              <td>{formatDate(b.startTime)}</td>
-              <td>{formatDate(b.endTime)}</td>
-              <td>{b.userName}</td>
-              <td>{b.note}</td>
-              <td>
-                {(b.userName === user.fullName || isAdmin(user)) && (
-                  <button className="danger" onClick={() => lemondas(b.id)}>Lemondás</button>
-                )}
-              </td>
+      {nezet === 'naptar' && (
+        <>
+          <p className="muted">
+            {szuro ? 'A kiválasztott eszköz/terem foglalásai látszanak.' : 'Minden foglalás látszik. Válassz eszközt/termet a szűréshez.'}{' '}
+            Húzással kijelölhetsz egy időszakot az új foglaláshoz.
+          </p>
+          <BookingCalendar
+            szuro={szuro}
+            frissites={frissites}
+            onError={setHiba}
+            onSelect={(start, end) => setUrlap((u) => ({ ...u, start: helyiIdo(start), end: helyiIdo(end) }))}
+          />
+        </>
+      )}
+
+      {nezet === 'lista' && (
+        <>
+        <label className="inline">
+          <input type="checkbox" checked={csakSajat} onChange={(e) => setCsakSajat(e.target.checked)} />
+          Csak a saját foglalásaim
+        </label>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Mit</th>
+              <th>Kezdés</th>
+              <th>Vége</th>
+              <th>Foglaló</th>
+              <th>Megjegyzés</th>
+              <th></th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {foglalasok.map((b) => (
+              <tr key={b.id}>
+                <td>{b.targetName}</td>
+                <td>{formatDate(b.startTime)}</td>
+                <td>{formatDate(b.endTime)}</td>
+                <td>{b.userName}</td>
+                <td>{b.note}</td>
+                <td>
+                  {(b.userName === user.fullName || isAdmin(user)) && (
+                    <button className="danger" onClick={() => lemondas(b.id)}>Lemondás</button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </>
+      )}
     </section>
   )
 }
