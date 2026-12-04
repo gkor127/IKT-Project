@@ -10,6 +10,7 @@
 
 ## Docker és alkalmazás
 - [ ] Az adatbázis portja (5432) **nincs** kiengedve a hostra
+- [ ] A compose-ban a proxyn kívül minden port `127.0.0.1`-re kötve (a Docker portjait az ufw nem szűri!)
 - [ ] Az Uptime Kuma csak `127.0.0.1`-en figyel
 - [ ] A backend konténer nem rootként fut (a Dockerfile `USER app`-pal futtatja)
 - [ ] `.env` jogosultsága `600`, nincs a Gitben (`git status` nem mutatja)
@@ -39,5 +40,5 @@
 ```bash
 nmap -sV <szerver-ip>                           # másik gépről: milyen portok látszanak
 docker compose exec backend id                  # nem 0 (root) legyen
-sudo lynis audit system                         # átfogó szerver audit (apt install lynis)
+sudo lynis audit system                         # átfogó szerver audit (sudo apt install lynis)
 ```

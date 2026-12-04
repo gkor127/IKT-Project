@@ -41,7 +41,7 @@ docker compose logs -f proxy          # nginx hozzáférési napló élőben
 ```
 
 ### Napló rotáció
-Alapból a Docker naplói korlátlanul nőnek. `/etc/docker/daemon.json`:
+Alapból a Docker naplói korlátlanul nőnek. A `server-setup.sh` ezt már beállítja; kézzel így néz ki a `/etc/docker/daemon.json`:
 ```json
 {
   "log-driver": "json-file",
@@ -54,6 +54,13 @@ docker compose up -d --force-recreate
 ```
 
 ## Erőforrások figyelése
+
+A szerver saját naplói (Debian 13: journald):
+```bash
+sudo journalctl -u ssh --since today        # SSH belépések
+sudo journalctl -u fail2ban --since today   # kitiltások
+sudo journalctl -p err -b                   # hibák a legutóbbi indulás óta
+```
 
 Gyors ellenőrzés:
 ```bash

@@ -3,10 +3,9 @@
 ## Első telepítés
 
 ```bash
-# 1. Kód letöltése
-sudo mkdir -p /opt/eszkozfoglalo && sudo chown $USER /opt/eszkozfoglalo
-git clone https://github.com/gkor127/IKT-Project.git /opt/eszkozfoglalo
+# 1. Kód: a 01-szerver.md lépései után már a /opt/eszkozfoglalo mappában van
 cd /opt/eszkozfoglalo
+git pull
 
 # 2. Titkok
 cp .env.example .env
@@ -66,7 +65,7 @@ Ha a hibás verzió már módosította az adatbázist: visszaállítás a friss�
 | `docker system prune` | Régi image-ek takarítása (lemezhely) |
 
 ## Automatikus indulás
-A konténerek `restart: unless-stopped` beállításúak: a szerver újraindítása után maguktól elindulnak, ha a Docker szolgáltatás engedélyezve van (`sudo systemctl enable docker`).
+A konténerek `restart: unless-stopped` beállításúak: a szerver újraindítása után maguktól elindulnak (a `server-setup.sh` engedélyezi a Docker szolgáltatást).
 
 ## Opcionális: automatikus telepítés (CD)
 A CI már ellenőrzi a kódot. A következő lépés lehet, hogy sikeres CI után a szerver magától frissüljön, pl.:

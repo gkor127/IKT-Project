@@ -37,6 +37,13 @@ jobs:
       - run: npm run lint
       - run: npm run build
 
+  # Az üzemeltetői szkriptek ellenőrzése (shellcheck)
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning scripts/*.sh
+
   # A teljes rendszer felhúzása docker compose-zal és füstteszt élő API ellen
   e2e:
     runs-on: ubuntu-latest

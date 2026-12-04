@@ -1,5 +1,7 @@
 # Üzemeltetői dokumentáció
 
+**Operációs rendszer: Debian 13 (trixie).** A szkriptek és a leírások erre készültek.
+
 Ez a mappa a rendszerüzemeltetőknek (hálózatosoknak) szól: mit kaptok a fejlesztőktől,
 és mi a ti feladatotok ahhoz, hogy a rendszer egy igazi szerveren, biztonságosan és mentve fusson.
 
@@ -15,7 +17,7 @@ Ez a mappa a rendszerüzemeltetőknek (hálózatosoknak) szól: mit kaptok a fej
 
 | # | Dokumentum | Mit kell csinálni |
 |---|---|---|
-| 1 | [01-szerver.md](01-szerver.md) | VM/szerver, felhasználók, SSH, tűzfal, frissítések |
+| 1 | [01-szerver.md](01-szerver.md) | Debian 13 telepítése, felhasználók, SSH, tűzfal, frissítések, Docker |
 | 2 | [02-halozat-dns-https.md](02-halozat-dns-https.md) | IP, DNS-név, tanúsítvány |
 | 3 | [03-telepites.md](03-telepites.md) | A rendszer feltelepítése és frissítése |
 | 4 | [04-mentes.md](04-mentes.md) | Napi mentés, visszaállítási teszt |

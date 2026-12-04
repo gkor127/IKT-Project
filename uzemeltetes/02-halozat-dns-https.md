@@ -1,23 +1,32 @@
 # 2. Hálózat, DNS, HTTPS
 
 ## IP-cím
-Statikus IP (vagy DHCP-foglalás a routeren). Ubuntu: `/etc/netplan/50-cloud-init.yaml`
+Statikus IP (vagy DHCP-foglalás a routeren, az a legegyszerűbb).
 
-```yaml
-network:
-  version: 2
-  ethernets:
-    enp0s3:            # az interfész neve: ip a
-      addresses: [192.168.1.50/24]
-      routes:
-        - to: default
-          via: 192.168.1.1
-      nameservers:
-        addresses: [192.168.1.1, 1.1.1.1]
+Debian 13 alapból az `ifupdown`-t használja: `/etc/network/interfaces`
+
+```bash
+ip a                     # az interfész neve, pl. enp0s3 vagy ens18
+sudo nano /etc/network/interfaces
+```
+A meglévő `iface ... inet dhcp` sort cseréld le erre (a nevet és a címeket igazítsd a hálózathoz):
+```
+auto enp0s3
+iface enp0s3 inet static
+    address 192.168.1.50/24
+    gateway 192.168.1.1
+```
+DNS-szerverek: `/etc/resolv.conf`
+```
+nameserver 192.168.1.1
+nameserver 1.1.1.1
 ```
 ```bash
-sudo netplan apply
+sudo systemctl restart networking
+ip a show enp0s3         # megjelent az új cím?
+ping -c2 1.1.1.1
 ```
+> SSH-n keresztül ez megszakíthatja a kapcsolatot; a hibás beállítás javításához konzol kell (VM-nél a hypervisor konzolja).
 
 ## DNS-név
 A felhasználók egy névvel érjék el, ne IP-vel. Példa: `foglalo.iskola.local`
@@ -28,6 +37,7 @@ Lehetőségek (a legjobbtól a legegyszerűbbig):
 3. **hosts fájl** a tesztgépeken (csak bemutatóhoz):
    - Windows: `C:\Windows\System32\drivers\etc\hosts`
    - Linux: `/etc/hosts`
+   - A szerveren magán is érdemes felvenni a `/etc/hosts`-ba
    ```
    192.168.1.50   foglalo.iskola.local
    ```

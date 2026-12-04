@@ -21,6 +21,8 @@ docker compose logs --tail 50 <szolgáltatás>
 | Lemez megtelt | Mentések, Docker image-ek, naplók | `df -h`, `docker system prune`, napló rotáció, `KEEP_DAYS` |
 | Fotó feltöltés: `413 Request Entity Too Large` | Az nginx korlátja kisebb, mint a fotó | `nginx/nginx.conf`: `client_max_body_size` (most 10m, a backend max. 5 MB-ot enged) |
 | Fotó feltöltés: 500-as hiba | Az `uploads` mappa nem írható | `docker compose exec backend ls -ld /app/uploads` → `app` legyen a tulajdonos |
+| `sudo: command not found` / nincs sudo jog | Debianon a telepítő nem mindig ad sudót | `su -`, majd `usermod -aG sudo <név>`, ki-/bejelentkezés |
+| `permission denied ... docker.sock` | A felhasználó nincs a docker csoportban | `sudo usermod -aG docker $USER`, ki-/bejelentkezés |
 | Lassú | Kevés RAM | `docker stats`, `free -h` |
 
 ## Elfelejtett admin jelszó
